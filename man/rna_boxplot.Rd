@@ -59,6 +59,7 @@ Invisibly returns a list containing:
 }
 \item \code{design}: Model formula used
 \item \code{method}: Statistical method ("limma")
+\item \code{plot}: Generated \pkg{ggplot2} object.
 }
 
 This function is typically used after \code{rna_normalize()} and before

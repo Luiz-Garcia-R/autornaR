@@ -297,10 +297,15 @@ if (plot) {
 
 corr_mat <- cor(expr_mat, use = "pairwise.complete.obs", method = "pearson")
 
-mean_corr <- colMeans(corr_mat)
+# Calculate mean correlation
+mat_no_diag <- corr_mat
+diag(mat_no_diag) <- NA
+mean_corr <- colMeans(mat_no_diag, na.rm = TRUE)
+
 global_mean_corr <- mean(mean_corr)
 
 low_corr_threshold <- quantile(mean_corr, 0.1)
+
 low_corr_samples <- names(mean_corr)[mean_corr < low_corr_threshold]
 
 # =============================================================================

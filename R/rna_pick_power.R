@@ -197,11 +197,15 @@ datExpr <- prepared$datExpr
 # 2. Evaluate soft-thresholding powers
 # =============================================================================
 
-sft <- WGCNA::pickSoftThreshold(
-  datExpr,
-  powerVector = powers,
-  networkType = network_type,
-  verbose = 0
+invisible(
+  utils::capture.output(
+    sft <- WGCNA::pickSoftThreshold(
+      datExpr,
+      powerVector = powers,
+      networkType = network_type,
+      verbose = 0
+    )
+  )
 )
 
 fit <- as.data.frame(sft$fitIndices)
@@ -298,28 +302,28 @@ cat("-----------------------------------\n")
 cat("Network type: ", network_type, "\n", sep = "")
 cat("Fit threshold: ", fit_threshold, "\n", sep = "")
 cat("Samples used: ", obj$n_samples, "\n", sep = "")
-cat("Genes used: ", obj$n_genes, "\n", sep = "")
+cat("Genes used: ", length(obj$genes_used), "\n", sep = "")
 
 passing <- fit$Power[fit$meets_threshold]
 
 if (length(passing) > 0) {
-  cat(
-    "Fit threshold (signed R^2): ", fit_threshold, "\n",
-    sep = ""
-  )
+
   cat(
     "Powers meeting the threshold: ",
     paste(passing, collapse = ", "),
     "\n",
     sep = ""
   )
+
 } else {
+
   cat(
     "No tested power reached signed R^2 >= ",
     fit_threshold,
     ".\n",
     sep = ""
   )
+
 }
 
 print(fit, row.names = FALSE)
@@ -339,16 +343,15 @@ if (save) {
       network_type = network_type,
       fit_threshold = fit_threshold,
       genes_n = genes_n,
-      n_genes = obj$n_genes,
+      n_genes = length(obj$genes_used),
       n_samples = obj$n_samples
     )
   )
 
-}
-
-if (save) {
   return(invisible(proj))
+
 }
 
 return(invisible(obj))
+
 }

@@ -372,7 +372,11 @@ obj <- list(
     up = up_sig,
     down = down_sig,
     one_hot = one_hot_df
-  )
+  ),
+
+  if (plot) {
+    plot = g
+  }
 )
 
 class(obj) <- "rna_sets"

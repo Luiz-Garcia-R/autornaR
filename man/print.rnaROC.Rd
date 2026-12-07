@@ -2,7 +2,7 @@
 % Please edit documentation in R/print_autornaR.R
 \name{print.rnaROC}
 \alias{print.rnaROC}
-\title{Print Method for rnaROC Objects}
+\title{Custom print method for objects returned by \code{rna.roc()}.}
 \usage{
 \method{print}{rnaROC}(x, ...)
 }

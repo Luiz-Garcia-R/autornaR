@@ -88,7 +88,7 @@ An object of class \code{"dimred_result"} containing:
 \item{res_dimred}{List with dimensionality reduction results:
 \itemize{
 \item \code{summary}: dataset overview
-(samples, genes, grouping, seed and rng state)
+(samples, genes, grouping and seed)
 \item \code{preprocessing}: PCA preprocessing parameters
 \item \code{PCA}: PCA model, variance explained, loadings, coordinates
 \item \code{UMAP}: UMAP model, coordinates, and parameters

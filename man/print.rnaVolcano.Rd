@@ -2,7 +2,7 @@
 % Please edit documentation in R/print_autornaR.R
 \name{print.rnaVolcano}
 \alias{print.rnaVolcano}
-\title{Print Method for rnaVolcano Objects}
+\title{Custom print method for objects returned by \code{rna.volcano()}.}
 \usage{
 \method{print}{rnaVolcano}(x, ...)
 }

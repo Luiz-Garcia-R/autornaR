@@ -356,16 +356,79 @@ if (length(genes_path) < 3) {
 # 5. Select group
 # =============================================================================
 
+# Validate metadata
+if (!all(c("Sample", "Group") %in% colnames(meta))) {
+  stop(
+    "Metadata must contain 'Sample' and 'Group' columns."
+  )
+}
+
+# Available groups
+available_groups <- unique(
+  as.character(meta$Group[!is.na(meta$Group)])
+)
+
+if (length(available_groups) == 0) {
+  stop("No valid groups found in metadata.")
+}
+
+# Select default group
 if (is.null(group)) {
 
-  group <- unique(meta$Group)[1]
-  message("[rna_network] Using group: ", group)
+  group <- available_groups[1]
+
+  message(
+    "[rna_network] Using group: ", group
+  )
 
 }
 
-samples_group <- meta$Sample[meta$Group == group]
+# Validate group
+if (length(group) != 1 || is.na(group) || !nzchar(as.character(group))) {
+  stop("Please provide a single valid group.")
+}
 
-expr_sub <- expr_mat[genes_path, samples_group, drop = FALSE]
+group <- as.character(group)
+
+if (!group %in% available_groups) {
+  stop(
+    "Group '", group, "' not found in metadata. Available groups: ",
+    paste(available_groups, collapse = ", ")
+  )
+}
+
+# Select samples
+samples_group <- unique(
+  as.character(
+    meta$Sample[
+      !is.na(meta$Group) &
+        as.character(meta$Group) == group
+    ]
+  )
+)
+
+samples_group <- intersect(
+  samples_group,
+  colnames(expr_mat)
+)
+
+if (length(samples_group) < 3) {
+  stop(
+    "At least 3 samples are required for network correlation."
+  )
+}
+
+message(
+  "[rna_network] Group: ", group,
+  " | Samples: ", length(samples_group)
+)
+
+# Subset expression matrix
+expr_sub <- expr_mat[
+  genes_path,
+  samples_group,
+  drop = FALSE
+]
 
 # =============================================================================
 # 6. Correlation
@@ -458,9 +521,9 @@ if (igraph::ecount(g) == 0) {
   warning("Network contains no edges at this threshold.")
 }
 
-# =============================================================================
-# 9. Network metrics
-# =============================================================================
+# ===============================================
+# 8.1. Network metrics
+# ===============================================
 
 nodes_df$degree <- igraph::degree(g)
 
@@ -477,7 +540,7 @@ nodes_df$harmonic_centrality <- igraph::harmonic_centrality(
 )
 
 # ===============================================
-# 9.1. Composed hub score
+# 8.2. Composed hub score
 # ===============================================
 
 nodes_df$hub_score <- scale(nodes_df$degree) +
@@ -501,10 +564,8 @@ igraph::vertex_attr(g, "harmonic_centrality") <- nodes_df$harmonic_centrality
 igraph::vertex_attr(g, "hub") <- nodes_df$hub
 igraph::vertex_attr(g, "label") <- nodes_df$label
 
-tg <- tidygraph::as_tbl_graph(g)
-
 # =============================================================================
-# 9.2. Prepare node color values
+# 9; Prepare node color values
 # =============================================================================
 
 if (color_by == "expression") {
@@ -565,6 +626,9 @@ if (color_by == "expression") {
   color_legend <- "log2 Fold Change"
 
 }
+
+# Update graph vertex attributes
+igraph::vertex_attr(g, "color_value") <- nodes_df$color_value
 
 # =============================================================================
 # 10.  Node filter
@@ -656,13 +720,6 @@ if (node_filter == "top") {
 
 }
 
-# Rebuild tidygraph after updating the graph
-tg <- tidygraph::as_tbl_graph(g)
-
-tg <- tg |>
-  tidygraph::activate(edges) |>
-  dplyr::mutate(layout_weight = abs(weight))
-
 # =============================================================================
 # 11. Community detection
 # =============================================================================
@@ -694,9 +751,21 @@ if (!is.null(comm)) {
   nodes_df$community <- NA
 }
 
+# =============================================================================
+# 12. Rebuild tidygraph
+# =============================================================================
+
+# Ensure all node attributes are synchronized
+igraph::vertex_attr(g, "color_value") <- nodes_df$color_value
+
+tg <- tidygraph::as_tbl_graph(g)
+
+tg <- tg |>
+  tidygraph::activate(edges) |>
+  dplyr::mutate(layout_weight = abs(weight))
 
 # =============================================================================
-# 12. Plot
+# 13. Plot
 # =============================================================================
 
 if (layout %in% c("fr", "kk", "stress", "lgl")) {
@@ -794,20 +863,15 @@ if (plot && interactive()) {
 }
 
 # =============================================================================
-# 13. RNG handling
+# 14. Output
 # =============================================================================
 
-rng_state <- if (exists(".Random.seed", envir = .GlobalEnv)) .Random.seed else NULL
-
+# Seed handling
 seed <- if (is.null(seed)) {
   "not set"
 } else {
   as.character(seed)
 }
-
-# =============================================================================
-# 14. Output
-# =============================================================================
 
 # Paramenters
 params = list(
@@ -818,8 +882,7 @@ params = list(
   top_nodes = top_nodes,
   color_by = color_by,
   centrality_method = "harmonic",
-  seed = seed,
-  rng_state = rng_state
+  seed = seed
 )
 
 # Final object
@@ -829,7 +892,8 @@ obj <- list(
   genes = genes_path,
   graph = g,
   edges = edges_df,
-  nodes = nodes_df
+  nodes = nodes_df,
+  plot = if (plot) p else NULL
 )
 
 class(obj) <- "rna_network"

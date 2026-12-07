@@ -1,10 +1,10 @@
-# ============================================
+# =============================================================================
 # Print Methods for autornaR objects
-# ============================================
+# =============================================================================
 
-# --------------------------------------------
-#' Print Method for rnaQC Objects
-#'
+# =============================================================================
+# Print Method for rnaQC Objects
+# =============================================================================
 #' Custom print method for objects of class \code{rnaQC}.
 #'
 #' @param x An object of class \code{rnaQC}.
@@ -30,9 +30,9 @@ print.rnaQC <- function(x, ...) {
   invisible(x)
 }
 
-# --------------------------------------------
-#' Print Method for rnaROC Objects
-#'
+# =============================================================================
+# Print Method for rnaROC Objects
+# =============================================================================
 #' Custom print method for objects returned by \code{rna.roc()}.
 #'
 #' @param x An object returned by \code{rna.roc()}.
@@ -53,9 +53,9 @@ print.rnaROC <- function(x, ...) {
   invisible(x)
 }
 
-# --------------------------------------------
-#' Print Method for rnaVolcano Objects
-#'
+# =============================================================================
+# Print Method for rnaVolcano Objects
+# =============================================================================
 #' Custom print method for objects returned by \code{rna.volcano()}.
 #'
 #' @param x An object returned by \code{rna.volcano()}.
@@ -75,3 +75,17 @@ print.rnaVolcano <- function(x, ...) {
   message("Volcano plot is stored in x$plot (if generated)")
   invisible(x)
 }
+
+
+# =============================================================================
+# Print method for rnaHeatmap objects
+# =============================================================================
+#' @export
+print.rnaHeatmap <- function(x, ...) {
+
+  grid::grid.newpage()
+  grid::grid.draw(x)
+
+  invisible(x)
+}
+

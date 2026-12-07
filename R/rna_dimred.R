@@ -15,23 +15,33 @@
 #' structure, and returns both numerical results and publication-ready plots.
 #'
 #' @param project \code{rna_project} object created by \code{rna_project()}.
+#'
 #' @param group_col Character. Metadata column used to define sample groups
 #'   for coloring plots (default: \code{"Group"}).
+#'
 #' @param run_tsne Logical. Whether to compute t-SNE embeddings
 #'   (default: \code{FALSE}).
+#'
 #' @param add_ellipse Logical. If \code{TRUE}, adds confidence ellipses to PCA
 #'   plot when group sizes allow (default: \code{FALSE}).
+#'
 #' @param ellipse_level Numeric. Confidence level for PCA ellipses
 #'   (default: \code{0.95}).
+#'
 #' @param colors Character. Optional point colors.
+#'
 #' @param ncomp_pca Integer. Maximum number of PCA components to compute.
 #'   If \code{NULL}, uses the maximum possible (default).
+#'
 #' @param n_neighbors Integer. Number of neighbors for UMAP. If \code{NULL},
 #'   automatically set based on sample size.
+#'
 #' @param tsne_perplexity Numeric. Initial perplexity for t-SNE
 #'   (automatically adjusted if too large; default: \code{30}).
+#'
 #' @param use_pca_preprocessing Logical. Whether to use PCA-reduced space as
 #'   input for UMAP and t-SNE (default: \code{TRUE}).
+#'
 #' @param pca_method Character. Strategy for selecting number of PCs:
 #'   \itemize{
 #'     \item \code{"auto"}: selects PCs based on cumulative variance threshold
@@ -40,16 +50,22 @@
 #'   }
 #' @param pca_var_threshold Numeric. Target cumulative variance explained when
 #'   using adaptive PCA selection (default: \code{0.8}).
+#'
 #' @param pca_max_dims Integer. Maximum number of PCs allowed
 #'   (default: \code{50}).
+#'
 #' @param pca_min_dims Integer. Minimum number of PCs enforced
 #'   (default: \code{10}).
+#'
 #' @param point_size Numeric. Size of points in plots
 #'   (default: \code{2}).
+#'
 #' @param seed Optional integer used to set the random seed for reproducibility.
 #' If `NULL`, the existing random number generator state is used.
+#'
 #' @param save Logical. Whether to store results in the active
 #'   \code{rna_project} (default: \code{TRUE}).
+#'
 #' @param verbose Logical. If \code{TRUE}, prints progress messages and
 #'   displays plots (default: \code{TRUE}).
 #'
@@ -87,7 +103,7 @@
 #'   \item{res_dimred}{List with dimensionality reduction results:
 #'     \itemize{
 #'       \item \code{summary}: dataset overview
-#'         (samples, genes, grouping, seed and rng state)
+#'         (samples, genes, grouping and seed)
 #'       \item \code{preprocessing}: PCA preprocessing parameters
 #'       \item \code{PCA}: PCA model, variance explained, loadings, coordinates
 #'       \item \code{UMAP}: UMAP model, coordinates, and parameters
@@ -351,6 +367,7 @@ if (!is.null(colors)) {
     ggplot2::scale_color_manual(values = colors)
 }
 
+
 # =============================================================================
 # 7. t-SNE
 # =============================================================================
@@ -359,48 +376,63 @@ tsne_res <- NULL
 df_tsne <- NULL
 p_tsne <- NULL
 
-if (run_tsne && n_samples <= 5) {
-  if (verbose) {
-    message("[rna_dimred] t-SNE skipped: insufficient samples (<6).")
+if (run_tsne) {
+
+  if (n_samples <= 5) {
+
+    if (verbose) {
+      message("[rna_dimred] t-SNE skipped: insufficient samples (<6).")
+    }
+
+    run_tsne <- FALSE
+
+  } else {
+
+    # Adjust perplexity
+    tsne_perplexity <- min(
+      tsne_perplexity,
+      floor((n_samples - 1) / 3)
+    )
+
+    # Validate perplexity
+    if (!is.finite(tsne_perplexity) || tsne_perplexity < 1) {
+      stop("[rna_dimred] Invalid t-SNE perplexity.")
+    }
+
+    if (verbose) {
+      message(sprintf(
+        "[rna_dimred] Running t-SNE (perplexity = %d)...",
+        tsne_perplexity
+      ))
+    }
+
+    tsne_res <- Rtsne::Rtsne(
+      input_mat,
+      perplexity = tsne_perplexity,
+      check_duplicates = FALSE,
+      verbose = FALSE
+    )
+
+    df_tsne <- data.frame(
+      tSNE1 = tsne_res$Y[, 1],
+      tSNE2 = tsne_res$Y[, 2],
+      Group = groups,
+      Sample = samples
+    )
+
+    p_tsne <- ggplot2::ggplot(
+      df_tsne,
+      ggplot2::aes(tSNE1, tSNE2, color = Group, label = Sample)
+    ) +
+      ggplot2::geom_point(size = point_size, alpha = 0.8) +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::labs(title = "t-SNE")
+
+    if (!is.null(colors)) {
+      p_tsne <- p_tsne +
+        ggplot2::scale_color_manual(values = colors)
+    }
   }
-  run_tsne <- FALSE
-}
-
-if (run_tsne && n_samples > 5) {
-  tsne_perplexity <- min(tsne_perplexity, floor((n_samples - 1) / 3))
-
-  if (verbose) {
-    message(sprintf("[rna_dimred] Running t-SNE (perplexity = %d)...",
-                    tsne_perplexity))
-  }
-
-  tsne_res <- Rtsne::Rtsne(
-    input_mat,
-    perplexity = tsne_perplexity,
-    check_duplicates = FALSE,
-    verbose = FALSE
-  )
-
-  df_tsne <- data.frame(
-    tSNE1 = tsne_res$Y[, 1],
-    tSNE2 = tsne_res$Y[, 2],
-    Group = groups,
-    Sample = samples
-  )
-
-  p_tsne <- ggplot2::ggplot(
-    df_tsne,
-    ggplot2::aes(tSNE1, tSNE2, color = Group, label = Sample)
-  ) +
-    ggplot2::geom_point(size = point_size, alpha = 0.8) +
-    ggplot2::theme_minimal(base_size = 12) +
-    ggplot2::labs(title = sprintf("t-SNE", tsne_perplexity))
-
-  if (!is.null(colors)) {
-    p_tsne <- p_tsne +
-      ggplot2::scale_color_manual(values = colors)
-  }
-
 }
 
 # =============================================================================
@@ -417,7 +449,12 @@ if (verbose) {
 # 9. Output
 # =============================================================================
 
-rng_state <- if (!is.null(seed)) .Random.seed else NULL
+# Seed handling
+seed <- if (is.null(seed)) {
+  "not set"
+} else {
+  as.character(seed)
+}
 
 obj <- list(
   summary = list(
@@ -425,8 +462,7 @@ obj <- list(
     n_samples = n_samples,
     n_genes = nrow(expr_mat),
     group_col = group_col,
-    seed = seed,
-    rng_state = rng_state
+    seed = seed
   ),
   preprocessing = list(
     pca_preprocessing = use_pca_preprocessing,
@@ -488,18 +524,18 @@ if (save) {
 .print_header("RNA Dimensionality Reduction")
 
 .print_block("Summary", function() {
-  cat("Samples:            ", n_samples, "\n")
-  cat("Genes used:         ", nrow(expr_mat), "\n")
-  cat("Group column:       ", group_col, "\n")
-  cat("PCA components:     ", ncomp_pca, "\n")
-  cat("PCA preprocessing:  ", ifelse(use_pca_preprocessing, "Yes", "No"), "\n")
+  cat("Samples:               ", n_samples, "\n")
+  cat("Genes used:            ", nrow(expr_mat), "\n")
+  cat("Group column:          ", group_col, "\n")
+  cat("PCA components:        ", ncomp_pca, "\n")
+  cat("PCA preprocessing:     ", ifelse(use_pca_preprocessing, "Yes", "No"), "\n")
   if (use_pca_preprocessing) {
     cat("PCs used (UMAP/t-SNE): ", n_pcs, "(", pca_method, ")\n")
   }
-  cat("Cumulative variance (PC1+PC2): ", round(100 * cum_var[2], 2), "%\n")
-  cat("UMAP neighbors:     ", n_neighbors, "\n")
-  cat("t-SNE performed:    ", ifelse(run_tsne, "Yes", "No"), "\n")
-  cat("Seed: ", seed, "\n")
+  cat("(PC1+PC2):             ", round(100 * cum_var[2], 2), "%\n")
+  cat("UMAP neighbors:        ", n_neighbors, "\n")
+  cat("t-SNE performed:       ", ifelse(run_tsne, "Yes", "No"), "\n")
+  cat("Seed:                  ", seed, "\n")
 })
 
 .print_block("PCA Variance Explained", function() {

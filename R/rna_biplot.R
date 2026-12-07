@@ -18,17 +18,27 @@
 #' Gene selection can be automatic (top-ranked) or user-defined.
 #'
 #' @param project \code{rna_project} object created by \code{rna_project()}.
+#'
 #' @param use_dimred Optional \code{dimred_object} to use in \code{rna_biplot}.
+#'
 #' @param group_col Character. Column name in metadata used for grouping samples.
+#'
 #' @param style Character. Method used for gene selection.
 #'   One of \code{"loading"}, \code{"anova"}, or \code{"hybrid"}.
+#'
 #' @param colors Character. Optional point colors.
+#'
 #' @param n_genes Integer. Number of top genes to display when
 #'   \code{biplot_genes} is not provided.
+#'
 #' @param genes Character vector. Optional vector of gene names to include.
 #'   Overrides automatic selection.
+#'
 #' @param point_size Numeric. Size of sample points in the plot.
-#' @param save Logical. Whether to store results in the active \code{rna_project}.
+#'
+#' @param save Logical. Whether to store results in the active
+#'   \code{rna_project}.
+#'
 #' @param verbose Logical. Whether to print the plot.
 #'
 #' @return A list of class \code{biplot_result} containing:

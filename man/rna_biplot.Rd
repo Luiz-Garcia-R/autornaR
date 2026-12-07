@@ -37,7 +37,8 @@ Overrides automatic selection.}
 
 \item{point_size}{Numeric. Size of sample points in the plot.}
 
-\item{save}{Logical. Whether to store results in the active \code{rna_project}.}
+\item{save}{Logical. Whether to store results in the active
+\code{rna_project}.}
 
 \item{verbose}{Logical. Whether to print the plot.}
 }

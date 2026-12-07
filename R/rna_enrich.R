@@ -16,24 +16,32 @@
 #' across one or more ontology domains (BP, MF, CC).
 #'
 #' @param project \code{rna_project} object created by \code{rna_project()}.
+#'
 #' @param plot_style Character. Wheter use \code{barplot} or \code{dotplot}.
+#'
 #' @param ont Character vector. Ontology domains to test:
 #'   \itemize{
 #'     \item \code{"BP"}: Biological Process
 #'     \item \code{"MF"}: Molecular Function
 #'     \item \code{"CC"}: Cellular Component
 #'   }
+#'
 #' @param enrich_p_cutoff Numeric. P-value cutoff used internally by
 #'   \code{clusterProfiler::enrichGO()} to filter enriched GO terms
 #'   (default: \code{0.1}).
+#'
 #' @param padj_cutoff Numeric. Adjusted p-value threshold used to filter
 #'   differentially expressed genes prior to enrichment (default: \code{0.05}).
+#'
 #' @param log2fc_cutoff Numeric. Absolute log2 fold-change threshold used
 #'   to define up- and down-regulated genes (default: \code{0.5}).
+#'
 #' @param plot Logical. Whether to display dot plots of enriched GO terms
 #'   (default: \code{TRUE}).
+#'
 #' @param top_terms Integer. Number of top enriched terms to display in plots
 #'   (default: \code{10}).
+#'
 #' @param save Logical. Whether to store results in the active
 #'   \code{rna_project} (default: \code{TRUE}).
 #'
@@ -120,6 +128,8 @@ rna_enrich <- function(project,
 # 0. Basic checks
 # =============================================================================
 
+plot_style <- match.arg(plot_style)
+
 .check_dependencies("clusterProfiler")
 
 if (plot) {
@@ -142,7 +152,6 @@ organism <- .get_organism(proj)
 gene_id_type <- .get_gene_id_type(proj)
 comp_obj <- .get_comp(proj)
 
-plot_style <- match.arg(plot_style)
 ont <- match.arg(ont, several.ok = TRUE)
 
 # =============================================================================
@@ -217,6 +226,8 @@ down_genes <- res[!is.na(res$padj) &
                     res$padj < padj_cutoff &
                     res$log2FoldChange < -log2fc_cutoff, ]
 
+plots <- list()
+
 .run_direction <- function(gene_table, direction_label) {
 
   if (nrow(gene_table) == 0) {
@@ -251,13 +262,15 @@ down_genes <- res[!is.na(res$padj) &
 
         if (plot_style == "dotplot") {
 
-          print(
-            enrichplot::dotplot(ego, showCategory = top_terms) +
+            p <- enrichplot::dotplot(ego, showCategory = top_terms) +
               ggplot2::ggtitle(
                 paste0("GO ", o, " (", direction_label, " genes)")
               ) +
               ggplot2::theme_minimal()
-          )
+
+            plots[[o]] <- p
+
+            print(p)
 
           # ===============================================
           # 5.2. Barplot
@@ -297,12 +310,18 @@ down_genes <- res[!is.na(res$padj) &
               axis.text.y = ggplot2::element_text(size = 10)
             )
 
+          plots[[o]] <- p
+
           print(p)
         }
       }
     }
 
-  res_list
+  list(
+    results = res_list,
+    plots = plots
+  )
+
 }
 
 if (nrow(up_genes) == 0 && nrow(down_genes) == 0) {
@@ -315,8 +334,16 @@ if (nrow(up_genes) == 0 && nrow(down_genes) == 0) {
 # 6. enrichment + plotting
 # =============================================================================
 
-ego_up   <- .run_direction(up_genes, "up-regulated")
-ego_down <- .run_direction(down_genes, "down-regulated")
+ego_up_out   <- .run_direction(up_genes, "up-regulated")
+ego_down_out <- .run_direction(down_genes, "down-regulated")
+
+ego_up   <- ego_up_out$results
+ego_down <- ego_down_out$results
+
+plots <- list(
+  up = ego_up_out$plots,
+  down = ego_down_out$plots
+)
 
 # =============================================================================
 # 7. Output
@@ -336,7 +363,8 @@ obj <- list(
   gene_id_type = gene_id_type,
   up = ego_up,
   down = ego_down,
-  params = params
+  params = params,
+  plots = plots
 )
 
 class(obj) <- "enrich_result"
@@ -461,4 +489,5 @@ if (!ont %in% names(ego_list)) {
 }
 
 as.data.frame(ego_list[[ont]])
+
 }

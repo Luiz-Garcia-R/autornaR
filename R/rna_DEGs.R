@@ -5,18 +5,25 @@
 #' Extract and visualize top differentially expressed genes (DEGs)
 #'
 #' @description
-#' Identifies the top up- and down-regulated genes from a differential
-#' expression analysis performed with \code{rna_compare()}, and optionally
-#' generates a bar plot of log2 fold-changes using gene symbols.
+#'   Identifies the top up- and down-regulated genes from a differential
+#'   expression analysis performed with \code{rna_compare()}, and optionally
+#'   generates a bar plot of log2 fold-changes using gene symbols.
 #'
 #' @param project \code{rna_project} object created by \code{rna_project()}.
+#'
 #' @param top_n Integer. Number of genes to select from each tail of the
 #'   log2 fold-change distribution (default: 10).
+#'
 #' @param padj_cutoff Numeric. Adjusted p-value threshold used to define
 #'   significant genes (default: 0.05).
+#'
+#' @param colors Character. Optional box colors.
+#'
 #' @param plot Logical. If \code{TRUE}, produces a bar plot of top genes.
+#'
 #' @param save Logical. Whether to store results in the active
 #'   \code{rna_project}.
+#'
 #' @param verbose Logical. Whether to print informative messages.
 #'
 #' @details
@@ -56,13 +63,13 @@
 #' }
 #'
 #' @section Output summary:
-#' A summary is printed to the console including:
-#' \itemize{
-#'   \item Total genes analyzed
-#'   \item Number of up- and down-regulated genes
-#'   \item Directional bias (percentage of upregulated genes)
-#'   \item Number of significant genes (if available)
-#'   \item Table of top genes
+#'   A summary is printed to the console including:
+#'   \itemize{
+#'     \item Total genes analyzed
+#'     \item Number of up- and down-regulated genes
+#'     \item Directional bias (percentage of upregulated genes)
+#'     \item Number of significant genes (if available)
+#'     \item Table of top genes
 #' }
 #'
 #' @examples
@@ -86,6 +93,7 @@
 rna_degs <- function(project,
                      top_n = 10,
                      padj_cutoff = 0.05,
+                     colors = NULL,
                      plot = TRUE,
                      save = TRUE,
                      verbose = TRUE
@@ -186,24 +194,38 @@ n_down = sum(df$log2FoldChange < 0, na.rm = TRUE)
 # =============================================================================
 
 p <- NULL
+
 if (plot) {
-  if (verbose) message(sprintf("[rna_degs] Plotting top %d up- and down-regulated genes...", top_n))
+
+  if (verbose) message(
+    sprintf("[rna_degs] Plotting top %d up- and down-regulated genes...", top_n))
+
   p <- ggplot2::ggplot(top_genes, ggplot2::aes(
     y = reorder(Symbol, log2FoldChange),
     x = log2FoldChange,
     fill = Regulation
   )) +
+
     ggplot2::geom_col(position = "dodge") +
+
     ggplot2::labs(
       y = "",
       x = "log2 fold-change",
       title = sprintf("Top %d Up- and Down-regulated Genes", top_n)
     ) +
-    ggplot2::scale_fill_manual(values = c("Upregulated" = "#d7191c", "Downregulated" = "#3B4CC0")) +
+
     ggplot2::theme_minimal() +
+
     ggplot2::theme(legend.position = "bottom")
 
+  if (!is.null(colors)) {
+    p <- p +
+      ggplot2::scale_fill_manual(values = colors)
+  }
+
+
   print(p)
+
 }
 
 # =============================================================================

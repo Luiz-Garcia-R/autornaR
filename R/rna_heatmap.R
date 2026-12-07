@@ -109,8 +109,6 @@ rna_heatmap <- function(project,
                         save = TRUE
                         ) {
 
-res_df <- NULL
-
 # =============================================================================
 # 0. Basic checks
 # =============================================================================
@@ -160,6 +158,8 @@ if (!"Sample" %in% colnames(metadata))
 # =============================================================================
 # 3. Resolve comparison
 # =============================================================================
+
+res_df <- NULL
 
 if (is.null(genes) && !use_variance) {
 
@@ -354,7 +354,7 @@ if (show_regulation && !is.null(gene_regulation)) {
 
 palette = grDevices::colorRampPalette(c("#3B4CC0", "white", "#d7191c"))(100)
 
-pheatmap::pheatmap(
+p <- pheatmap::pheatmap(
   mat_top,
   cluster_rows = cluster_rows,
   cluster_cols = cluster_cols,
@@ -371,21 +371,18 @@ pheatmap::pheatmap(
   main = paste("Top", length(genes_sel), "genes heatmap")
 )
 
+print(p)
+
 # =============================================================================
-# 9. RNG handling
+# 10. Return object
 # =============================================================================
 
-rng_state <- if (exists(".Random.seed", envir = .GlobalEnv)) .Random.seed else NULL
-
+# Seed handling
 seed <- if (is.null(seed)) {
   "not set"
 } else {
   as.character(seed)
 }
-
-# =============================================================================
-# 10. Return object
-# =============================================================================
 
 # Parameters
 params <- list(
@@ -398,8 +395,7 @@ params <- list(
   cluster_cols = cluster_cols,
   dist_method = "euclidean",
   clustering_method = "complete",
-  seed = seed,
-  rng_state = rng_state
+  seed = seed
 )
 
 # Final object
@@ -408,7 +404,8 @@ obj <- list(
   heatmap_matrix = mat_top,
   annotation_col = ann_col,
   comparison = comparison_label,
-  params = params
+  params = params,
+  plot = p
 )
 
 class(obj) <- "heatmap_result"
@@ -434,6 +431,7 @@ if (save) {
 }
 
 print(obj)
+
 return(invisible(proj))
 }
 

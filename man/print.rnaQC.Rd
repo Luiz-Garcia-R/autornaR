@@ -2,7 +2,7 @@
 % Please edit documentation in R/print_autornaR.R
 \name{print.rnaQC}
 \alias{print.rnaQC}
-\title{Print Method for rnaQC Objects}
+\title{Custom print method for objects of class \code{rnaQC}.}
 \usage{
 \method{print}{rnaQC}(x, ...)
 }

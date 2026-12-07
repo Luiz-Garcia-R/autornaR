@@ -1,7 +1,7 @@
 Package: autornaR
 Type: Package
 Title: Comprehensive RNAseq Data Analysis and Visualization
-Version: 0.6.1
+Version: 0.6.2
 Authors@R: 
     person("Luiz", "Garcia", 
            email = "luiz.cardoso@ufpr.br", 
@@ -36,6 +36,7 @@ Imports:
     tidyr,
     umap,
     utils,
+    uuid,
     WGCNA
 Suggests:
     AnnotationDbi,
@@ -66,4 +67,4 @@ NeedsCompilation: no
 Maintainer: Luiz Garcia <luiz.cardoso@ufpr.br>
 VignetteBuilder: knitr
 URL: https://luiz-garcia-r.github.io/autornaR/
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

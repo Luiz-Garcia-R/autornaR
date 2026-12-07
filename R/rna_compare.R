@@ -337,12 +337,16 @@ if (method == "deseq2") {
     data = metadata
   )
 
+  # edgeRd DEG list
   dge <- edgeR::DGEList(counts = counts)
-  dge <- edgeR::calcNormFactors(dge)
+  dge <- edgeR::normLibSizes(dge)
 
-  v <- limma::voom(dge, design, plot = FALSE)
-
-  fit <- limma::lmFit(v, design)
+  # voom transformation + linear model fitting
+  fit <- limma::voomLmFit(
+    dge,
+    design = design,
+    plot = FALSE
+  )
 
   results_all <- list()
 

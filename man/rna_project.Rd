@@ -2,75 +2,75 @@
 % Please edit documentation in R/rna_project.R
 \name{rna_project}
 \alias{rna_project}
-\title{Initialize an RNA-seq analysis project container}
+\title{Initialize an RNA-seq Analysis Project}
 \usage{
 rna_project(project_name = NULL)
 }
 \arguments{
-\item{project_name}{Character. Optional project identifier used for
-labeling outputs and logs.}
+\item{project_name}{Optional character string specifying the project name. If \code{NULL},
+the default name \code{"rna_project"} is used.}
 }
 \value{
-Invisibly returns an object of class \code{"rna_project"}, containing:
+Invisibly returns an object of class \code{"rna_project"}, containing
+the following components:
+
 \describe{
-\item{project_info}{Metadata about the project (name, creation time,
-preprocessing steps, list of downstream analyses).}
-\item{input}{Imported data (e.g., count matrices, annotations).}
-\item{data}{Processed data objects (e.g., normalized expression matrices).}
-\item{logs}{Execution logs for reproducibility and tracking.}
-\item{version}{Package version used to create the project.}
+\item{project_info}{
+Project metadata, including a unique identifier (\code{id}),
+project name (\code{name}), creation timestamp (\code{created}),
+preprocessing information (\code{preprocessing}), and a list
+of downstream analyses (\code{analyses}).
+}
+\item{input}{
+Container for imported input data, initially containing
+\code{imp_data = NULL}.
+}
+\item{data}{
+Container for processed data generated throughout the
+analysis workflow. Initially set to \code{NULL}.
+}
+\item{logs}{
+Container for execution logs and analysis records.
+Initially an empty list.
+}
+\item{version}{
+Version of \pkg{autornaR} used to initialize the project.
+}
 }
 }
 \description{
-Creates a structured \code{rna_project} object that serves as the central
-container for all RNA-seq analyses within the \pkg{autornaR} workflow.
+Creates an empty \code{rna_project} object that serves as the central
+container for organizing RNA-seq data, analysis results, and project
+metadata within the \pkg{autornaR} workflow.
 
-The project object is designed to store raw inputs, processed data,
-analysis results, and execution logs in a consistent and reproducible
-structure, enabling seamless transitions between analysis steps.
-
-Once created, the project is automatically assigned to the global
-environment as \code{rna_project}, becoming the active context for all
-subsequent functions (e.g., \code{rna_import()}, \code{rna_normalize()},
-\code{rna_compare()}).
+The object provides a standardized structure for storing imported data,
+processed data, analysis records, and execution logs throughout the
+analysis workflow.
 }
 \details{
-The \code{rna_project} object acts as a lightweight state manager for the
-analysis workflow. Instead of passing data manually between functions, each
-step reads from and writes to this centralized structure.
+Each project receives a unique identifier generated using a UUID
+and a creation timestamp.
 
-\strong{Design principles:}
-\itemize{
-\item \emph{Reproducibility}: All steps are stored and traceable via logs.
-\item \emph{Modularity}: Each function updates a specific part of the
-project.
-\item \emph{State awareness}: The current analysis state is always explicit.
-\item \emph{Safety}: Prevents loss of intermediate results across steps.
-}
+The \code{rna_project} object acts as a centralized data structure
+throughout the \pkg{autornaR} workflow. Subsequent package functions
+can use this structure to store imported data, processed datasets,
+analysis results, and execution information.
 
-\strong{Typical workflow:}
-\enumerate{
-\item Initialize project with \code{rna_project()}
-\item Import data using \code{rna_import()}
-\item Normalize expression with \code{rna_normalize()}
-\item Perform analyses (e.g., \code{rna_compare()}, \code{rna_gsea()})
-}
-
-Calling \code{rna_project()} again will overwrite the current active
-project.
+The project is initialized with empty components and does not
+automatically import data, perform preprocessing, or execute analyses.
 }
 \examples{
-\dontrun{
-
-# Initialize a new project
+# Initialize a new RNA-seq project
 my_project <- rna_project(project_name = "my_project")
 
-# Continue workflow updating project
-my_project <- rna_import(...)
-my_project <- rna_normalize(...)
-my_project <- rna_compare(...)
+# Initialize a project using the default name
+another_project <- rna_project()
 
-}
+# Inspect project metadata
+my_project$project_info
+
+# Check project structure
+str(my_project)
 
 }
 \seealso{

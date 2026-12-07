@@ -451,7 +451,7 @@ if (plot) {
 
     block_colors <- module_colors[block_idx]
 
-    WGCNA::plotDendroAndColors(
+    p <- WGCNA::plotDendroAndColors(
       net$dendrograms[[b]],
       block_colors,
       "Module colors",
@@ -460,6 +460,9 @@ if (plot) {
       main = paste("Co-expression network - Block", b)
     )
   }
+
+  print(p)
+
 }
 
 # =============================================================================
@@ -471,6 +474,7 @@ obj <- list(
   datExpr = datExpr,
   genes_modules = genes_modules,
   MEs = MEs,
+  plot = p,
 
   # Network construction parameters
   power = power,

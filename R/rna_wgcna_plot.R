@@ -675,6 +675,7 @@ if (view == "module_network") {
 
     ggplot2::scale_size_area(
       max_size = 10,
+      breaks = scales::breaks_pretty(n = 5),
       name = "Number of genes"
     )
 
@@ -707,14 +708,12 @@ if (view == "module_network") {
 
     ggplot2::theme(
       plot.title = ggplot2::element_text(
-        face = "bold",
         size = 12,
         color = "#263238"
       ),
       legend.position = "right",
       legend.title = ggplot2::element_text(
         size = 9,
-        face = "bold"
       ),
       legend.text = ggplot2::element_text(
         size = 8
@@ -796,7 +795,6 @@ if (view == "module_network") {
         repel = TRUE,
         size = 3,
         color = "#263238",
-        fontface = "bold",
         box.padding = 0.45,
         point.padding = 0.25,
         max.overlaps = Inf
@@ -816,7 +814,6 @@ if (view == "module_network") {
 
     ggplot2::theme(
       plot.title = ggplot2::element_text(
-        face = "bold",
         size = 12,
         color = "#263238"
       ),
@@ -833,20 +830,15 @@ if (plot) {
 }
 
 # =============================================================================
-# 9. RNG handling
+# 9. Build and return visualization object
 # =============================================================================
 
-rng_state <- if (exists(".Random.seed", envir = .GlobalEnv)) .Random.seed else NULL
-
+# Seed handling
 seed <- if (is.null(seed)) {
   "not set"
 } else {
   as.character(seed)
 }
-
-# =============================================================================
-# 10. Build and return visualization object
-# =============================================================================
 
 obj <- list(
   plot = network_plot,
@@ -879,8 +871,7 @@ obj <- list(
     } else {
       NULL
     },
-    seed = seed,
-    rng_state = rng_state
+    seed = seed
   ),
 
   timestamp = Sys.time()
@@ -888,37 +879,8 @@ obj <- list(
 
 class(obj) <- "wgcna_plot_result"
 
-
 # =============================================================================
-# 11. Console summary
-# =============================================================================
-
-.print_header("WGCNA Plot Results")
-
-.print_block("Visualization Summary", function() {
-
-  cat("View:                  ", obj$parameters$view, "\n")
-  cat("Group:                 ", obj$parameters$group, "\n")
-
-  if (view == "module_detail") {
-    cat("Module:                ", module, "\n")
-  }
-
-  cat("Samples used:          ", obj$parameters$n_samples, "\n")
-  cat("Nodes:                 ", obj$parameters$n_nodes, "\n")
-  cat("Edges:                 ", obj$parameters$n_edges, "\n")
-  cat("Edge threshold:        ", obj$parameters$edge_threshold, "\n")
-  cat("Layout:                ", obj$parameters$layout, "\n")
-
-  if (view == "module_detail") {
-    cat("Hub quantile:          ", obj$parameters$hub_quantile, "\n")
-    cat("Hub genes:             ", obj$parameters$n_hubs, "\n")
-  }
-
-})
-
-# =============================================================================
-# 12. Attach to project
+# 10. Attach to project
 # =============================================================================
 
 if (save) {
@@ -947,6 +909,34 @@ if (save) {
 
   return(invisible(proj))
 }
+
+# =============================================================================
+# 11. Console summary
+# =============================================================================
+
+.print_header("WGCNA Plot Results")
+
+.print_block("Visualization Summary", function() {
+
+  cat("View:                  ", obj$parameters$view, "\n")
+  cat("Group:                 ", obj$parameters$group, "\n")
+
+  if (view == "module_detail") {
+    cat("Module:                ", module, "\n")
+  }
+
+  cat("Samples used:          ", obj$parameters$n_samples, "\n")
+  cat("Nodes:                 ", obj$parameters$n_nodes, "\n")
+  cat("Edges:                 ", obj$parameters$n_edges, "\n")
+  cat("Edge threshold:        ", obj$parameters$edge_threshold, "\n")
+  cat("Layout:                ", obj$parameters$layout, "\n")
+
+  if (view == "module_detail") {
+    cat("Hub quantile:          ", obj$parameters$hub_quantile, "\n")
+    cat("Hub genes:             ", obj$parameters$n_hubs, "\n")
+  }
+
+})
 
 return(invisible(obj))
 

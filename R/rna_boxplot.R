@@ -16,18 +16,27 @@
 #' organism-specific \pkg{org.*.eg.db} databases.
 #'
 #' @param project \code{rna_project} object created by \code{rna_project()}.
+#'
 #' @param gene Character. Single gene identifier (Ensembl ID, ENTREZID, or SYMBOL).
+#'
 #' @param group_col Character. metadata column defining experimental groups.
+#'
 #' @param batch_col Character. Optional metadata column defining batch effects
 #'   to include in the design matrix.
+#'
 #' @param style Character. Whether use \code{boxplot} or \code{violin} for data
 #'   visualization.
+#'
 #' @param colors Character. Optional box colors.
+#'
 #' @param show_signif Logical. Whether to display significance annotation
 #'   (asterisks based on p-value) on the plot.
+#'
 #' @param seed Optional. Set a seed for reproducibility for point \code{jitter}.
+#'
 #' @param save Logical. Whether to store results in
 #'   \code{rna_project$analyses$boxplot}.
+#'
 #' @param verbose Logical. Whether to print informative messages.
 #'
 #' @return
@@ -47,6 +56,7 @@
 #'     }
 #'   \item \code{design}: Model formula used
 #'   \item \code{method}: Statistical method ("limma")
+#'   \item \code{plot}: Generated \pkg{ggplot2} object.
 #' }
 #'
 #' This function is typically used after \code{rna_normalize()} and before
@@ -342,6 +352,14 @@ df_long <- dplyr::left_join(df_long, metadata, by = "Sample")
 df_long <- df_long[df_long[[group_col]] %in% contrast_vec, ]
 df_long[[group_col]] <- droplevels(df_long[[group_col]])
 
+y_label <- switch(
+  norm_method,
+  log2 = "Log2 normalized expression",
+  vst = "VST-transformed expression",
+  rlog = "rlog-transformed expression",
+  "Log2-transformed expression"
+)
+
 # ===============================================
 # 10.1. Boxplot Plot
 # ===============================================
@@ -372,7 +390,7 @@ p <- ggplot2::ggplot(
     title = gene_label,
     subtitle = paste0("log2FC = ", round(gene_res$logFC, 3), " | ", p_label),
     x = "",
-    y = "Normalized expression") +
+    y = y_label) +
 
   ggplot2::theme_bw(base_size = 12) +
 
@@ -425,7 +443,7 @@ if (show_signif) {
         " | ", p_label
       ),
       x = "",
-      y = "Normalized expression"
+      y = y_label
     ) +
     ggplot2::theme_bw(base_size = 12) +
     ggplot2::theme(
@@ -455,7 +473,12 @@ if (show_signif) {
 # 11. Output
 # =============================================================================
 
-rng_state <- if (!is.null(seed)) .Random.seed else NULL
+# Seed handling
+seed <- if (is.null(seed)) {
+  "not set"
+} else {
+  as.character(seed)
+}
 
 params <- list(
   timestamp = Sys.time(),
@@ -466,8 +489,7 @@ params <- list(
     reference = contrast_vec[2],
     test = contrast_vec[1]
   ),
-  seed = seed,
-  rng_state = rng_state
+  seed = seed
 )
 
 obj <- list(
@@ -481,7 +503,8 @@ obj <- list(
     scale = ifelse(is_log, "log2", "log2_transformed")
   ),
   design = deparse(design_formula),
-  method = "limma"
+  method = "limma",
+  plot = p
 )
 
 comparison_id <- paste(
@@ -538,4 +561,5 @@ print(p)
 })
 
 return(invisible(proj))
+
 }

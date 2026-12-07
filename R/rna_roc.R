@@ -372,7 +372,7 @@ boot <- .bootstrap_auc(
 
 if (plot) {
 
-  plot(
+  p <- plot(
     1 - roc_obj$specificities,
     roc_obj$sensitivities,
     type = "l",
@@ -431,7 +431,10 @@ obj <- list(
     best_sens = coords["sensitivity"],
     best_spec = coords["specificity"]
   ),
-  roc = roc_obj
+  roc = roc_obj,
+  if (plot) {
+    plot = p
+  }
 )
 
 class(obj) <- "roc_result"

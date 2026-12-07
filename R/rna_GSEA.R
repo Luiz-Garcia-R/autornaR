@@ -457,10 +457,16 @@ if (interactive()) {
 # 8. Prepare pathways for NES heatmap
 # =============================================================================
 
+heatmap_plot <- NULL
+
 if (plot_heatmap && nrow(gsea_sig) > 0) {
 
   gsea_heat <- NULL
   heatmap_title <- "GSEA heatmap"
+
+  # ===============================================
+  # 8.1. Adaptive
+  # ===============================================
 
   if (heatmap_mode == "adaptive") {
 
@@ -491,16 +497,24 @@ if (plot_heatmap && nrow(gsea_sig) > 0) {
 
     heatmap_title <- "GSEA - adaptive NES"
 
+    # ===============================================
+    # 8.2. NES ordered
+    # ===============================================
+
   } else if (heatmap_mode == "NES_ordered") {
 
     gsea_heat <- gsea_sig[
       order(gsea_sig$NES, decreasing = TRUE),
     ]
-    gsea_heat <- utils::head(gsea_sig, top_n)
+    gsea_heat <- utils::head(gsea_heat, top_n)
 
     heatmap_title <- paste0(
       "GSEA - NES ordered\n"
     )
+
+    # ===============================================
+    # 8.3. Split direction
+    # ===============================================
 
   } else if (heatmap_mode == "split_direction") {
 
@@ -537,8 +551,11 @@ if (plot_heatmap && nrow(gsea_sig) > 0) {
       contrast[1]  # Test
     )
 
-    # Plot heatmap
-    pheatmap::pheatmap(
+    # ===============================================
+    # 8.4. Plot heatmap
+    # ===============================================
+
+    p <- pheatmap::pheatmap(
       heat_df,
       cluster_rows = TRUE,
       cluster_cols = FALSE,
@@ -548,26 +565,35 @@ if (plot_heatmap && nrow(gsea_sig) > 0) {
       )(100),
       border_color = "white",
       labels_row = stringr::str_wrap(rownames(heat_df), width = 40),
-      main = heatmap_title
+      main = heatmap_title,
+      silent = TRUE
     )
+
+    # Store only the graphical component
+    heatmap_plot <- structure(
+      p$gtable,
+      class = c("rnaHeatmap", class(p$gtable))
+    )
+
+    # Display heatmap
+    if (interactive()) {
+      grid::grid.newpage()
+      grid::grid.draw(heatmap_plot)
+    }
+
   }
 }
 
 # =============================================================================
-# 9. RNG handling
+# 9. Output
 # =============================================================================
 
-rng_state <- if (exists(".Random.seed", envir = .GlobalEnv)).Random.seed else NULL
-
+# Seed handling
 seed <- if (is.null(seed)) {
   "not set"
 } else {
   as.character(seed)
 }
-
-# =============================================================================
-# 10. Output
-# =============================================================================
 
 direction_summary <- list(
   up = sum(gsea_top$NES > 0),
@@ -588,8 +614,7 @@ params <- list(
   top_n = top_n,
   heatmap_mode = heatmap_mode,
   gene_id_type = proj$input$imp_data$gene_id_type,
-  seed = seed,
-  rng_state = rng_state
+  seed = seed
 )
 
 obj <- list(
@@ -603,13 +628,14 @@ obj <- list(
     n_genes = length(gene_ranking),
     gene_id_type = params$gene_id_type
   ),
+  plot = heatmap_plot,
   enrich_plots = enrich_plots
 )
 
 class(obj) <- "gsea_result"
 
 # =============================================================================
-# 11. Attach to project
+# 10. Attach to project
 # =============================================================================
 
 if (save) {
@@ -628,16 +654,16 @@ if (save) {
       seed = seed
     )
   )
-
 }
 
 print(obj)
+
 return(invisible(proj))
 
 }
 
 # =============================================================================
-# 12. Print S3
+# Print S3
 # =============================================================================
 #' Print method for gsea_result objects
 #'
@@ -673,18 +699,18 @@ print.gsea_result <- function(x, ...) {
 .print_header("GSEA Result")
 
 .print_block("Overview", function() {
-  cat("Class: gsea_result\n")
-  cat("Contrast: ", paste(x$params$contrast, collapse = " vs "), "\n")
-  cat("Significant pathways: ",
+  cat("Class:                   gsea_result\n")
+  cat("Contrast:               ", paste(x$params$contrast, collapse = " vs "), "\n")
+  cat("Significant pathways:    ",
       sum(x$gsea_full$padj < x$params$padj_gsea),
       "\n", sep = "")
-  cat("Seed: ", x$params$seed, "\n", sep = "")
+  cat("Seed:                    ", x$params$seed, "\n", sep = "")
 })
 
 .print_block("Direction summary", function() {
-  cat("Upregulated pathways: ", x$direction_summary$up, "\n")
+  cat("Upregulated pathways:   ", x$direction_summary$up, "\n")
   cat("Downregulated pathways: ", x$direction_summary$down, "\n")
-  cat("Up proportion: ", round(x$direction_summary$proportion_up, 2), "\n")
+  cat("Up proportion:          ", round(x$direction_summary$proportion_up, 2), "\n")
 })
 
 .print_block("Top enriched pathways", function(){
