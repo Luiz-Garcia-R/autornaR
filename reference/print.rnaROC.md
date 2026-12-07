@@ -1,4 +1,4 @@
-# Print Method for rnaROC Objects
+# Custom print method for objects returned by `rna.roc()`.
 
 Custom print method for objects returned by `rna.roc()`.
 

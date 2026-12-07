@@ -13,6 +13,7 @@ rna_degs(
   project,
   top_n = 10,
   padj_cutoff = 0.05,
+  colors = NULL,
   plot = TRUE,
   save = TRUE,
   verbose = TRUE
@@ -35,6 +36,10 @@ rna_degs(
 
   Numeric. Adjusted p-value threshold used to define significant genes
   (default: 0.05).
+
+- colors:
+
+  Character. Optional box colors.
 
 - plot:
 

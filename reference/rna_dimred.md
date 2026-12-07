@@ -134,8 +134,7 @@ An object of class `"dimred_result"` containing:
 
   List with dimensionality reduction results:
 
-  - `summary`: dataset overview (samples, genes, grouping, seed and rng
-    state)
+  - `summary`: dataset overview (samples, genes, grouping and seed)
 
   - `preprocessing`: PCA preprocessing parameters
 

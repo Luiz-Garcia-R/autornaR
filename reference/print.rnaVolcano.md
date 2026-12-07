@@ -1,4 +1,4 @@
-# Print Method for rnaVolcano Objects
+# Custom print method for objects returned by `rna.volcano()`.
 
 Custom print method for objects returned by `rna.volcano()`.
 

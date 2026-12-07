@@ -11,7 +11,7 @@ generates a bar plot of log2 fold-changes using gene symbols."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">autornaR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -52,6 +52,7 @@ generates a bar plot of log2 fold-changes using gene symbols.</p>
 <span>  <span class="va">project</span>,</span>
 <span>  top_n <span class="op">=</span> <span class="fl">10</span>,</span>
 <span>  padj_cutoff <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  colors <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  plot <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  save <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
@@ -74,6 +75,10 @@ log2 fold-change distribution (default: 10).</p></dd>
 <dt id="arg-padj-cutoff">padj_cutoff<a class="anchor" aria-label="anchor" href="#arg-padj-cutoff"></a></dt>
 <dd><p>Numeric. Adjusted p-value threshold used to define
 significant genes (default: 0.05).</p></dd>
+
+
+<dt id="arg-colors">colors<a class="anchor" aria-label="anchor" href="#arg-colors"></a></dt>
+<dd><p>Character. Optional box colors.</p></dd>
 
 
 <dt id="arg-plot">plot<a class="anchor" aria-label="anchor" href="#arg-plot"></a></dt>

@@ -100,6 +100,8 @@ Invisibly returns a list containing:
 
 - `method`: Statistical method ("limma")
 
+- `plot`: Generated ggplot2 object.
+
 This function is typically used after
 [`rna_normalize()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_normalize.md)
 and before downstream analyses such as

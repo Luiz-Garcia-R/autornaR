@@ -1,4 +1,4 @@
-# Print Method for rnaQC Objects
+# Custom print method for objects of class `rnaQC`.
 
 Custom print method for objects of class `rnaQC`.
 

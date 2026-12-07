@@ -20,13 +20,19 @@
   : Print method for GO objects
 
 - [`print(`*`<rnaQC>`*`)`](https://luiz-garcia-r.github.io/autornaR/reference/print.rnaQC.md)
-  : Print Method for rnaQC Objects
+  :
+
+  Custom print method for objects of class `rnaQC`.
 
 - [`print(`*`<rnaROC>`*`)`](https://luiz-garcia-r.github.io/autornaR/reference/print.rnaROC.md)
-  : Print Method for rnaROC Objects
+  :
+
+  Custom print method for objects returned by `rna.roc()`.
 
 - [`print(`*`<rnaVolcano>`*`)`](https://luiz-garcia-r.github.io/autornaR/reference/print.rnaVolcano.md)
-  : Print Method for rnaVolcano Objects
+  :
+
+  Custom print method for objects returned by `rna.volcano()`.
 
 - [`rna_association()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_association.md)
   : Association analysis between genes and/or metadata variables
@@ -72,7 +78,7 @@
   : Diagnose soft-thresholding power for WGCNA
 
 - [`rna_project()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_project.md)
-  : Initialize an RNA-seq analysis project container
+  : Initialize an RNA-seq Analysis Project
 
 - [`rna_qc()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_qc.md)
   : RNA-seq Quality Control (QC)
