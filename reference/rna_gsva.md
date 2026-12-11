@@ -18,6 +18,7 @@ rna_gsva(
   project,
   source = c("gsea", "msigdb", "custom"),
   pathways = NULL,
+  pathway_id_type = c("gene_id", "symbol", "entrez"),
   pathway_scope = c("top", "significant", "all"),
   geneset_collection = "H",
   geneset_subcollection = NULL,
@@ -46,6 +47,11 @@ rna_gsva(
   Optional named list of gene sets, required when `source = "custom"`.
   Each element should contain gene identifiers corresponding to the
   expression matrix.
+
+- pathway_id_type:
+
+  Character specifying gene identifier for gene mapping: `"gene_id"`,
+  `"symbol"`, or `"entrez"`.
 
 - pathway_scope:
 

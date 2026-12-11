@@ -76,22 +76,22 @@ automatically import data, perform preprocessing, or execute analyses.
 ``` r
 # Initialize a new RNA-seq project
 my_project <- rna_project(project_name = "my_project")
-#> New RNA project initialized. ID: a5e360e2-3cdf-4fb9-ac15-af30ea435fd9
+#> New RNA project initialized.
 
 # Initialize a project using the default name
 another_project <- rna_project()
-#> New RNA project initialized. ID: 45f9e0a8-c5a2-42eb-95ba-53cb96c6c508
+#> New RNA project initialized.
 
 # Inspect project metadata
 my_project$project_info
 #> $id
-#> [1] "a5e360e2-3cdf-4fb9-ac15-af30ea435fd9"
+#> [1] "84ce6a06-678c-45b1-a594-76e85ea666eb"
 #> 
 #> $name
 #> [1] "my_project"
 #> 
 #> $created
-#> [1] "2026-12-07 20:54:59 UTC"
+#> [1] "2026-12-11 13:05:37 UTC"
 #> 
 #> $preprocessing
 #> NULL
@@ -104,15 +104,15 @@ my_project$project_info
 str(my_project)
 #> List of 5
 #>  $ project_info:List of 5
-#>   ..$ id           : chr "a5e360e2-3cdf-4fb9-ac15-af30ea435fd9"
+#>   ..$ id           : chr "84ce6a06-678c-45b1-a594-76e85ea666eb"
 #>   ..$ name         : chr "my_project"
-#>   ..$ created      : POSIXct[1:1], format: "2026-12-07 20:54:59"
+#>   ..$ created      : POSIXct[1:1], format: "2026-12-11 13:05:37"
 #>   ..$ preprocessing: NULL
 #>   ..$ analyses     : list()
 #>  $ input       :List of 1
 #>   ..$ imp_data: NULL
 #>  $ data        : NULL
 #>  $ logs        : list()
-#>  $ version     : chr "0.6.2"
+#>  $ version     : chr "0.7.0"
 #>  - attr(*, "class")= chr "rna_project"
 ```

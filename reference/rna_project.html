@@ -17,7 +17,7 @@ analysis workflow."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">autornaR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -119,22 +119,22 @@ automatically import data, perform preprocessing, or execute analyses.</p>
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Initialize a new RNA-seq project</span></span></span>
 <span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu">rna_project</span><span class="op">(</span>project_name <span class="op">=</span> <span class="st">"my_project"</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> New RNA project initialized. ID: a5e360e2-3cdf-4fb9-ac15-af30ea435fd9</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> New RNA project initialized.</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Initialize a project using the default name</span></span></span>
 <span class="r-in"><span><span class="va">another_project</span> <span class="op">&lt;-</span> <span class="fu">rna_project</span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> New RNA project initialized. ID: 45f9e0a8-c5a2-42eb-95ba-53cb96c6c508</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> New RNA project initialized.</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Inspect project metadata</span></span></span>
 <span class="r-in"><span><span class="va">my_project</span><span class="op">$</span><span class="va">project_info</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $id</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "a5e360e2-3cdf-4fb9-ac15-af30ea435fd9"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "84ce6a06-678c-45b1-a594-76e85ea666eb"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $name</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "my_project"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $created</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "2026-12-07 20:54:59 UTC"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "2026-12-11 13:05:37 UTC"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $preprocessing</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
@@ -147,16 +147,16 @@ automatically import data, perform preprocessing, or execute analyses.</p>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">my_project</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> List of 5</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ project_info:List of 5</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ id           : chr "a5e360e2-3cdf-4fb9-ac15-af30ea435fd9"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ id           : chr "84ce6a06-678c-45b1-a594-76e85ea666eb"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ name         : chr "my_project"</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ created      : POSIXct[1:1], format: "2026-12-07 20:54:59"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ created      : POSIXct[1:1], format: "2026-12-11 13:05:37"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ preprocessing: NULL</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ analyses     : list()</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ input       :List of 1</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>   ..$ imp_data: NULL</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ data        : NULL</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  $ logs        : list()</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>  $ version     : chr "0.6.2"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>  $ version     : chr "0.7.0"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  - attr(*, "class")= chr "rna_project"</span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

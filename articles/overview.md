@@ -105,7 +105,7 @@ sample-level counts, use `"clean"`.
 
 During import,
 [`rna_import()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_import.md)
-can help with several common sources of inconsistency:
+helps address several common sources of inconsistency:
 
 - **Gene identifiers:** detects identifiers stored in a column or, when
   appropriate, in row names.
@@ -113,11 +113,13 @@ can help with several common sources of inconsistency:
   sample-level counts according to the selected input format.
 - **Technical annotation columns:** excludes recognized genomic
   annotation fields, such as `Chr`, `Start`, `End`, `Strand`, and
-  `Length`, when processing the supported alignment/count-table formats.
-- **Gene identifiers:** detects common identifier types, including
+  `Length`, when processing supported alignment/count-table formats.
+- **Gene identifier types:** detects common identifier types, including
   ENSEMBL, gene symbols, and ENTREZ IDs.
 - **ENSEMBL identifiers:** removes version suffixes and sums counts for
   duplicated identifiers created by this cleaning step.
+- **Gene length:** extracts gene length information when available and
+  stores it separately for downstream normalization methods such as TPM.
 - **Sample names:** optionally removes file extensions and unsupported
   special characters or applies user-provided sample names.
 - **Metadata:** detects the sample identifier column, checks its
@@ -130,10 +132,80 @@ potential data-integrity issues.
 
 Importantly,
 [`rna_import()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_import.md)
-does not normalize or transform the counts. It prepares the input for
-subsequent analysis.
+does not normalize, transform, or functionally annotate gene
+identifiers. It focuses on importing, organizing, and validating the
+expression data while preserving the original gene identifiers.
 
-### 2.3. Preparing the metadata
+Below is an example of the RNA-seq import through
+[`rna_import()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_import.md):
+
+``` r
+
+# Import RNA-seq data
+proj <- rna_import(
+  project = proj,
+  count_matrix = counts,
+  metadata = metadata
+)
+```
+
+### 2.3. Gene annotation
+
+Gene annotation is handled separately from data import through
+[`rna_annotate()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_annotate.md).
+
+This separation allows users to import and analyze RNA-seq data without
+requiring an annotation database or a specific annotation reference.
+Gene identifiers are preserved during import and can be annotated
+whenever needed.
+
+Currently,
+[`rna_annotate()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_annotate.md)
+supports two annotation sources:
+
+| Source | Description |
+|----|----|
+| `"orgdb"` | Uses organism-specific Bioconductor annotation databases to retrieve gene symbols and Entrez Gene identifiers. |
+| `"gtf"` | Uses a user-provided GTF file to retrieve gene identifiers and gene symbols from gene-level annotation records. |
+
+For GTF-based annotation, the file should preferably correspond to the
+genome reference and annotation release used during read alignment or
+quantification.
+
+The annotation results are stored in a standardized table containing
+gene identifiers, gene symbols, and Entrez Gene identifiers when
+available. All genes from the imported dataset are retained, including
+those without an annotation match.
+
+Annotation coverage and source provenance are also recorded in the
+project object, allowing users to inspect which identifiers were
+recognized and which annotation source was used.
+
+If an annotation source is unavailable or incompatible with the
+identifiers in the dataset, users can still proceed with their analysis
+using the original gene identifiers. Functional annotation is optional
+and does not modify the imported count matrix.
+
+Below is an example of the RNA-seq annotation workflow, showing the two
+alternative annotation sources supported by rna_annotate():
+
+``` r
+
+# Optional: annotate genes using an OrgDb database
+proj <- rna_annotate(
+  project = proj,
+  source = "orgdb"
+)
+
+# Alternative: annotate using a GTF file
+proj <- rna_annotate(
+  project = proj,
+  source = "gtf",
+  gtf_file = "path/to/annotation.gtf"
+)
+```
+
+### 2.4. Preparing the metadata
 
 The count matrix contains the expression measurements, whereas the
 metadata describes the samples. Keeping these two types of information
@@ -172,7 +244,7 @@ You can also specify them explicitly using `gene_col` and `group_col`
 where appropriate. Check the import output and warnings to confirm that
 the intended columns were identified.
 
-### 2.4. Importing your data
+### 2.5. Importing your data
 
 Once your count table and metadata are available, create an
 `rna_project` object and import the data:
@@ -212,7 +284,7 @@ rna_import(
 )
 ```
 
-### 2.5. Check before moving on
+### 2.6. Check before moving on
 
 After import, review the reported number of genes and samples, the
 detected identifier type, the sample names, the group sizes, and any

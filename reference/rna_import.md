@@ -1,7 +1,7 @@
 # Import RNA-seq count data from multiple formats
 
-Imports and standardizes RNA-seq count matrices from common formats
-(HISAT2, STAR, featureCounts, tximport, or pre-cleaned matrices).
+Imports and standardizes RNA-seq count data from common formats (HISAT2,
+STAR, featureCounts, tximport, or pre-cleaned matrices).
 
 The function automatically detects gene identifiers (either as a column
 or row names), sample columns, and gene ID types. It performs basic
@@ -16,6 +16,12 @@ If metadata is provided, the function automatically detects the sample
 identifier column and validates its correspondence with the count
 matrix. Summary information (e.g., group sizes) is reported when
 available.
+
+Gene length information is extracted when available in the input data
+and stored separately for downstream normalization methods such as TPM.
+Functional gene annotation is not performed during import and can be
+added separately using
+[`rna_annotate()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_annotate.md).
 
 ## Usage
 
@@ -70,11 +76,12 @@ rna_import(
 - group_col:
 
   Optional character specifying the column containing sample groups. If
-  `NULL` (default).
+  `NULL` (default), group information is not explicitly selected during
+  import.
 
 - gene_id_type:
 
-  Character. Gene identifier type: `"auto"`, `"ENSEMBL"`, `"SYMBOL"`,
+  Character. Gene identifier type: `"auto"`, `"ENSEMBL"`, `"SYMBOL"`, or
   `"ENTREZ"`. Default is `"auto"`.
 
 - organism:
@@ -106,7 +113,8 @@ rna_import(
 
 ## Value
 
-An object of class `"imp_data"`, containing:
+An updated `rna_project` object containing the imported RNA-seq data.
+The imported data include:
 
 - `data`: Processed count matrix.
 
@@ -120,16 +128,12 @@ An object of class `"imp_data"`, containing:
 
 - `organism`: Organism used.
 
+- `gene_length`: Gene length information, when available.
+
 - `warnings`: Validation warnings generated during import.
 
-- `groups`: (optional) Named list with group sizes if a `Group` column
-  is present in metadata.
-
-- `gene_annotation`: Matrix with annotation of all possible genes of the
-  provided data set.
-
-- `warnings`: Validation warnings generated during import, including
-  automatic detection steps.
+- `groups`: Optional named list with group sizes if a `Group` column is
+  present in metadata.
 
 ## Details
 
@@ -138,27 +142,30 @@ workflow. It is designed to handle heterogeneous input formats with
 minimal user intervention by automatically detecting key structural
 components such as gene identifiers and sample labels.
 
-The function does not perform normalization or transformation of counts.
+The function does not perform normalization, transformation, or
+functional gene annotation. Gene annotation can be added as a separate
+step using
+[`rna_annotate()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_annotate.md).
 
 ## Examples
 
 ``` r
 if (FALSE) { # \dontrun{
 # Basic import with metadata
-  rna_import(project = my_project,
-             count_matrix = counts_df,
-             metadata = meta_df)
+rna_import(project = my_project,
+           count_matrix = counts_df,
+           metadata = meta_df)
 
 # Import with metadata and specifying an organism
-  rna_import(my_project,
-             count_matrix = counts_df,
-             metadata = meta_df,
-             organism = "mouse")
+rna_import(my_project,
+           count_matrix = counts_df,
+           metadata = meta_df,
+           organism = "mouse")
 
 # Import with a specific format
-  rna_import(my_project,
-             count_matrix = counts_df,
-             metadata = meta_df,
-             format = "star")
- } # }
+rna_import(my_project,
+           count_matrix = counts_df,
+           metadata = meta_df,
+           format = "star")
+} # }
 ```

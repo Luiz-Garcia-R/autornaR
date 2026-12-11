@@ -34,6 +34,9 @@
 
   Custom print method for objects returned by `rna.volcano()`.
 
+- [`rna_annotate()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_annotate.md)
+  : Annotate genes in an imported RNA-seq project
+
 - [`rna_association()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_association.md)
   : Association analysis between genes and/or metadata variables
 
@@ -42,6 +45,9 @@
 
 - [`rna_boxplot()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_boxplot.md)
   : Gene-level comparison and boxplot visualization using limma
+
+- [`rna_classify()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_classify.md)
+  : Binary classification and ROC analysis
 
 - [`rna_compare()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_compare.md)
   : Differential expression analysis using DESeq2 or limma-voom
@@ -82,9 +88,6 @@
 
 - [`rna_qc()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_qc.md)
   : RNA-seq Quality Control (QC)
-
-- [`rna_roc()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_roc.md)
-  : ROC analysis for gene signatures
 
 - [`rna_save()`](https://luiz-garcia-r.github.io/autornaR/reference/rna_save.md)
   : Save a lightweight RNA project for meta-analysis

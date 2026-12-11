@@ -21,7 +21,7 @@ comparisons and longitudinal analyses."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">autornaR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -67,6 +67,7 @@ comparisons and longitudinal analyses.</p>
 <span>  <span class="va">project</span>,</span>
 <span>  source <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gsea"</span>, <span class="st">"msigdb"</span>, <span class="st">"custom"</span><span class="op">)</span>,</span>
 <span>  pathways <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  pathway_id_type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"gene_id"</span>, <span class="st">"symbol"</span>, <span class="st">"entrez"</span><span class="op">)</span>,</span>
 <span>  pathway_scope <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"top"</span>, <span class="st">"significant"</span>, <span class="st">"all"</span><span class="op">)</span>,</span>
 <span>  geneset_collection <span class="op">=</span> <span class="st">"H"</span>,</span>
 <span>  geneset_subcollection <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -98,6 +99,11 @@ expression data.</p></dd>
 <dd><p>Optional named list of gene sets, required when
 <code>source = "custom"</code>. Each element should contain gene identifiers
 corresponding to the expression matrix.</p></dd>
+
+
+<dt id="arg-pathway-id-type">pathway_id_type<a class="anchor" aria-label="anchor" href="#arg-pathway-id-type"></a></dt>
+<dd><p>Character specifying gene identifier for gene mapping:
+<code>"gene_id"</code>, <code>"symbol"</code>, or <code>"entrez"</code>.</p></dd>
 
 
 <dt id="arg-pathway-scope">pathway_scope<a class="anchor" aria-label="anchor" href="#arg-pathway-scope"></a></dt>

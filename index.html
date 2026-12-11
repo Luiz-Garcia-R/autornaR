@@ -22,7 +22,7 @@
 
     <a class="navbar-brand me-2" href="index.html">autornaR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -168,13 +168,13 @@
 <div class="section level2">
 <h2 id="main-workflow">Main Workflow<a class="anchor" aria-label="anchor" href="#main-workflow"></a>
 </h2>
-<p>The recommended workflow guides users from raw count import to quality control and initial gene evaluation: - rna_project() - Create a new rna_project object to store the results from downstream analyses - rna_import() - Import and validate raw RNA-seq count data (raw_data + metadata) - rna_normalize() - Normalize data, filter genes, impute missing values, remove outliers - rna_qc() - Performs comprehensive quality control (QC) on normalized RNA-seq data - rna_save() - Extracts and save the essential components from a object</p>
+<p>The recommended workflow guides users from raw count import to quality control and initial gene evaluation: - rna_project() - Create a new rna_project object to store the results from downstream analyses - rna_import() - Import and validate raw RNA-seq count data (raw_data + metadata) - rna_annotate() - Add gene annotation using org.db or gtf as source - rna_normalize() - Normalize data, filter genes, impute missing values, remove outliers - rna_qc() - Performs comprehensive quality control (QC) on normalized RNA-seq data - rna_save() - Extracts and save the essential components from a object</p>
 </div>
 </div>
 <div class="section level1">
 <h1 id="exploratory-and-differential-analysis">Exploratory and Differential Analysis<a class="anchor" aria-label="anchor" href="#exploratory-and-differential-analysis"></a>
 </h1>
-<p>For deeper insights and pairwise comparisons: - rna_compare() - Performs differential expression analysis (Limma or DESeq2) between two groups - rna_association() - Compute gene or clinical features correlations among samples - rna_enrich() - performs Gene Ontology (GO) enrichment analysis - rna_degs() - Identify differentially expressed genes - rna_dimred() - Perform PCA and UMAP for dimensionality reduction - rna_heatmap() - Visualize top variable genes with heatmaps - rna_roc() - Assess discriminatory power of specific genes - rna_boxplot() - Perform Limma t-tests for gene-level differences - rna_sets() - Evaluate differential expressed genes distribution - rna_volcano() - Generate volcano plots for differential expression analysis - rna_wgcna() - Performs a weighted correlation network analysis</p>
+<p>For deeper insights and pairwise comparisons: - rna_compare() - Performs differential expression analysis (Limma or DESeq2) between two groups - rna_association() - Compute gene or clinical features correlations among samples - rna_enrich() - performs Gene Ontology (GO) enrichment analysis - rna_degs() - Identify differentially expressed genes - rna_dimred() - Perform PCA and UMAP for dimensionality reduction - rna_heatmap() - Visualize top variable genes with heatmaps - rna_classify() - Assess discriminatory power of specific genes - rna_boxplot() - Perform Limma t-tests for gene-level differences - rna_sets() - Evaluate differential expressed genes distribution - rna_volcano() - Generate volcano plots for differential expression analysis - rna_wgcna() - Performs a weighted correlation network analysis</p>
 <div class="section level2">
 <h2 id="gsea-module">GSEA module<a class="anchor" aria-label="anchor" href="#gsea-module"></a>
 </h2>
@@ -216,9 +216,11 @@
 <span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_project.html">rna_project</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Import counts</span></span>
-<span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_import.html">rna_import</a></span><span class="op">(</span><span class="va">my_project</span>,</span>
-<span>                        raw_data <span class="op">=</span> <span class="va">raw_counts</span>,</span>
-<span>                        metadata <span class="op">=</span> <span class="va">meta_df</span><span class="op">)</span></span>
+<span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_import.html">rna_import</a></span><span class="op">(</span></span>
+<span>  <span class="va">my_project</span>,</span>
+<span>  raw_data <span class="op">=</span> <span class="va">raw_counts</span>,</span>
+<span>  metadata <span class="op">=</span> <span class="va">meta_df</span></span>
+<span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Normalize</span></span>
 <span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_normalize.html">rna_normalize</a></span><span class="op">(</span><span class="va">my_project</span><span class="op">)</span></span>
@@ -230,8 +232,9 @@
 <span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_dimred.html">rna_dimred</a></span><span class="op">(</span><span class="va">my_project</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Differential expression</span></span>
-<span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_compare.html">rna_compare</a></span><span class="op">(</span><span class="va">my_project</span>,</span>
-<span>                          comparison <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Treatment"</span>, <span class="st">"Control"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_compare.html">rna_compare</a></span><span class="op">(</span></span>
+<span>  <span class="va">my_project</span>,</span>
+<span>  comparison <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Treatment"</span>, <span class="st">"Control"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Evaluating top DEGs</span></span>
 <span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/rna_degs.html">rna_degs</a></span><span class="op">(</span><span class="va">my_project</span><span class="op">)</span></span>

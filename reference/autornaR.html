@@ -13,7 +13,7 @@ a quick reference and guide for users."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">autornaR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.6.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.7.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,7 +65,7 @@ exploratory/differential analysis:</p><ul><li><p>rna_import() – Import and sta
 
 <div class="section">
 <h3 id="main-functions-overview">Main Functions Overview<a class="anchor" aria-label="anchor" href="#main-functions-overview"></a></h3>
-<table class="table table"><tr><td>Function</td><td>Description</td></tr><tr><td><code><a href="rna_project.html">rna_project()</a></code></td><td>Create a new rna_project object</td></tr><tr><td><code><a href="rna_import.html">rna_import()</a></code></td><td>Import and standardize RNA-seq count data</td></tr><tr><td><code><a href="rna_normalize.html">rna_normalize()</a></code></td><td>Normalize, filter, and impute missing values</td></tr><tr><td><code><a href="rna_qc.html">rna_qc()</a></code></td><td>QC plots: library size, expression, density, correlation heatmaps</td></tr><tr><td><code><a href="rna_compare.html">rna_compare()</a></code></td><td>Performs differential expression analysis between two groups</td></tr><tr><td><code><a href="rna_degs.html">rna_degs()</a></code></td><td>Rank genes by mean or variance per group</td></tr><tr><td><code><a href="rna_roc.html">rna_roc()</a></code></td><td>ROC curves for discriminant genes</td></tr><tr><td><code><a href="rna_boxplot.html">rna_boxplot()</a></code></td><td>Limma t-test for individual genes</td></tr><tr><td><code><a href="rna_volcano.html">rna_volcano()</a></code></td><td>Volcano plot and DE gene summary</td></tr><tr><td><code><a href="rna_sets.html">rna_sets()</a></code></td><td>Evaluatte presence/absence or DE genes across groups</td></tr><tr><td><code><a href="rna_wgcna.html">rna_wgcna()</a></code></td><td>Performs a weighted correlation network analysis</td></tr></table></div>
+<table class="table table"><tr><td>Function</td><td>Description</td></tr><tr><td><code><a href="rna_project.html">rna_project()</a></code></td><td>Create a new rna_project object</td></tr><tr><td><code><a href="rna_import.html">rna_import()</a></code></td><td>Import and standardize RNA-seq count data</td></tr><tr><td><code><a href="rna_annotate.html">rna_annotate()</a></code></td><td>Add gene annotation using org.db or gtf</td></tr><tr><td><code><a href="rna_normalize.html">rna_normalize()</a></code></td><td>Normalize, filter, and impute missing values</td></tr><tr><td><code><a href="rna_qc.html">rna_qc()</a></code></td><td>QC plots: library size, expression, density, correlation heatmaps</td></tr><tr><td><code><a href="rna_compare.html">rna_compare()</a></code></td><td>Performs differential expression analysis between two groups</td></tr><tr><td><code><a href="rna_degs.html">rna_degs()</a></code></td><td>Rank genes by mean or variance per group</td></tr><tr><td><code><a href="rna_classify.html">rna_classify()</a></code></td><td>ROC curves for discriminant genes</td></tr><tr><td><code><a href="rna_boxplot.html">rna_boxplot()</a></code></td><td>Limma t-test for individual genes</td></tr><tr><td><code><a href="rna_volcano.html">rna_volcano()</a></code></td><td>Volcano plot and DE gene summary</td></tr><tr><td><code><a href="rna_sets.html">rna_sets()</a></code></td><td>Evaluatte presence/absence or DE genes across groups</td></tr><tr><td><code><a href="rna_wgcna.html">rna_wgcna()</a></code></td><td>Performs a weighted correlation network analysis</td></tr></table></div>
 
 <div class="section">
 <h3 id="contact-and-contributions">Contact and Contributions<a class="anchor" aria-label="anchor" href="#contact-and-contributions"></a></h3>
@@ -101,6 +101,7 @@ This dataset is for demonstration purposes only.</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Synthetic gene names and raw counts</span></span></span>
 <span class="r-in"><span><span class="va">genes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"G"</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%03d"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">100</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">raw_counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  Sample <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"S"</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="fl">100</span><span class="op">*</span><span class="fl">6</span>, lambda <span class="op">=</span> <span class="fl">50</span><span class="op">)</span>, nrow <span class="op">=</span> <span class="fl">6</span>, ncol <span class="op">=</span> <span class="fl">100</span>, dimnames <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="cn">NULL</span>, <span class="va">genes</span><span class="op">)</span><span class="op">)</span></span></span>
@@ -115,9 +116,11 @@ This dataset is for demonstration purposes only.</p>
 <span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_project.html">rna_project</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Import</span></span></span>
-<span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_import.html">rna_import</a></span><span class="op">(</span>project <span class="op">=</span> <span class="va">my_project</span>,</span></span>
-<span class="r-in"><span>                         <span class="va">raw_counts</span>,</span></span>
-<span class="r-in"><span>                         <span class="va">metadata</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_import.html">rna_import</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>project <span class="op">=</span> <span class="va">my_project</span>,</span></span>
+<span class="r-in"><span><span class="va">raw_counts</span>,</span></span>
+<span class="r-in"><span><span class="va">metadata</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Normalize</span></span></span>
 <span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_normalize.html">rna_normalize</a></span><span class="op">(</span><span class="va">my_project</span><span class="op">)</span></span></span>
@@ -126,11 +129,12 @@ This dataset is for demonstration purposes only.</p>
 <span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_qc.html">rna_qc</a></span><span class="op">(</span><span class="va">my_project</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Gene ranking and exploratory analysis</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="rna_compare.html">rna_compare</a></span><span class="op">(</span><span class="va">my_project</span>,</span></span>
-<span class="r-in"><span>            method <span class="op">=</span> <span class="st">"limma"</span>,</span></span>
-<span class="r-in"><span>            contrast <span class="op">=</span> <span class="st">"Treatment"</span>, <span class="st">"Control"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_compare.html">rna_compare</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span><span class="va">my_project</span>,</span></span>
+<span class="r-in"><span>method <span class="op">=</span> <span class="st">"limma"</span>,</span></span>
+<span class="r-in"><span>contrast <span class="op">=</span> <span class="st">"Treatment"</span>, <span class="st">"Control"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_roc.html">rna_roc</a></span><span class="op">(</span><span class="va">my_project</span>, genes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"G001"</span>,<span class="st">"G002"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_classify.html">rna_classify</a></span><span class="op">(</span><span class="va">my_project</span>, genes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"G001"</span>,<span class="st">"G002"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">my_project</span> <span class="op">&lt;-</span> <span class="fu"><a href="rna_boxplot.html">rna_boxplot</a></span><span class="op">(</span><span class="va">my_project</span>, genes <span class="op">=</span> <span class="st">"G001"</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
