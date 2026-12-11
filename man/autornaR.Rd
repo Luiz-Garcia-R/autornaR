@@ -27,11 +27,12 @@ exploratory/differential analysis:
    Function \tab Description \cr
    \code{rna_project()} \tab Create a new rna_project object \cr
    \code{rna_import()} \tab Import and standardize RNA-seq count data \cr
+   \code{rna_annotate()} \tab Add gene annotation using org.db or gtf \cr
    \code{rna_normalize()} \tab Normalize, filter, and impute missing values \cr
    \code{rna_qc()} \tab QC plots: library size, expression, density, correlation heatmaps \cr
    \code{rna_compare()} \tab Performs differential expression analysis between two groups \cr
    \code{rna_degs()} \tab Rank genes by mean or variance per group \cr
-   \code{rna_roc()} \tab ROC curves for discriminant genes \cr
+   \code{rna_classify()} \tab ROC curves for discriminant genes \cr
    \code{rna_boxplot()} \tab Limma t-test for individual genes \cr
    \code{rna_volcano()} \tab Volcano plot and DE gene summary \cr
    \code{rna_sets()} \tab Evaluatte presence/absence or DE genes across groups \cr
@@ -57,6 +58,7 @@ This dataset is for demonstration purposes only.
 
 # Synthetic gene names and raw counts
 genes <- paste0("G", sprintf("\%03d", 1:100))
+
 raw_counts <- data.frame(
   Sample = paste0("S", 1:6),
   matrix(rpois(100*6, lambda = 50), nrow = 6, ncol = 100, dimnames = list(NULL, genes))
@@ -71,9 +73,11 @@ metadata <- data.frame(
 my_project <- rna_project()
 
 # Import
-my_project <- rna_import(project = my_project,
-                         raw_counts,
-                         metadata)
+my_project <- rna_import(
+project = my_project,
+raw_counts,
+metadata
+)
 
 # Normalize
 my_project <- rna_normalize(my_project)
@@ -82,11 +86,12 @@ my_project <- rna_normalize(my_project)
 my_project <- rna_qc(my_project)
 
 # Gene ranking and exploratory analysis
-rna_compare(my_project,
-            method = "limma",
-            contrast = "Treatment", "Control")
+my_project <- rna_compare(
+my_project,
+method = "limma",
+contrast = "Treatment", "Control")
 
-my_project <- rna_roc(my_project, genes = c("G001","G002"))
+my_project <- rna_classify(my_project, genes = c("G001","G002"))
 
 my_project <- rna_boxplot(my_project, genes = "G001")
 

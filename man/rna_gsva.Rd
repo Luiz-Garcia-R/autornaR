@@ -8,6 +8,7 @@ rna_gsva(
   project,
   source = c("gsea", "msigdb", "custom"),
   pathways = NULL,
+  pathway_id_type = c("gene_id", "symbol", "entrez"),
   pathway_scope = c("top", "significant", "all"),
   geneset_collection = "H",
   geneset_subcollection = NULL,
@@ -30,6 +31,9 @@ expression data.}
 \item{pathways}{Optional named list of gene sets, required when
 \code{source = "custom"}. Each element should contain gene identifiers
 corresponding to the expression matrix.}
+
+\item{pathway_id_type}{Character specifying gene identifier for gene mapping:
+\code{"gene_id"}, \code{"symbol"}, or \code{"entrez"}.}
 
 \item{pathway_scope}{Character specifying which pathways to retrieve from
 a previous GSEA result: \code{"top"}, \code{"significant"}, or

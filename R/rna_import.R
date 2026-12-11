@@ -5,7 +5,7 @@
 #' Import RNA-seq count data from multiple formats
 #'
 #' @description
-#' Imports and standardizes RNA-seq count matrices from common formats
+#' Imports and standardizes RNA-seq count data from common formats
 #' (HISAT2, STAR, featureCounts, tximport, or pre-cleaned matrices).
 #'
 #' The function automatically detects gene identifiers (either as a column
@@ -20,6 +20,11 @@
 #' If metadata is provided, the function automatically detects the sample
 #' identifier column and validates its correspondence with the count matrix.
 #' Summary information (e.g., group sizes) is reported when available.
+#'
+#' Gene length information is extracted when available in the input data
+#' and stored separately for downstream normalization methods such as TPM.
+#' Functional gene annotation is not performed during import and can be
+#' added separately using \code{rna_annotate()}.
 #'
 #' @param project \code{rna_project} object created by \code{rna_project()}.
 #'
@@ -39,30 +44,32 @@
 #' will be used when possible.
 #'
 #' @param group_col Optional character specifying the column containing sample
-#' groups. If \code{NULL} (default).
+#' groups. If \code{NULL} (default), group information is not explicitly
+#' selected during import.
 #'
 #' @param rename_samples Optional character vector to rename sample columns.
 #' Must have the same length and order as the detected sample columns.
 #'
 #' @param gene_id_type Character. Gene identifier type:
-#'   \code{"auto"}, \code{"ENSEMBL"}, \code{"SYMBOL"}, \code{"ENTREZ"}.
+#'   \code{"auto"}, \code{"ENSEMBL"}, \code{"SYMBOL"}, or \code{"ENTREZ"}.
 #'   Default is \code{"auto"}.
 #'
 #' @param organism Character. Organism name:
 #'   \code{"auto"}, \code{"mouse"}, \code{"human"}, or \code{"zebrafish"}.
 #'
-#' @param clean_names Logical. If \code{TRUE}, automatically cleans sample names
-#'   by removing file extensions and special characters.
+#' @param clean_names Logical. If \code{TRUE}, automatically cleans sample
+#' names by removing file extensions and special characters.
 #'
 #' @param strict Logical. If \code{TRUE}, stops execution on validation errors.
 #'
 #' @param save Logical. Whether to store results in the active
-#'   \code{rna_project}.
+#' \code{rna_project}.
 #'
 #' @param envir Environment where to assign the object.
 #'
 #' @return
-#' An object of class \code{"imp_data"}, containing:
+#' An updated \code{rna_project} object containing the imported RNA-seq data.
+#' The imported data include:
 #' \itemize{
 #'   \item \code{data}: Processed count matrix.
 #'   \item \code{metadata}: Metadata table (if provided).
@@ -70,14 +77,11 @@
 #'   \item \code{n_samples}: Number of samples.
 #'   \item \code{gene_id_type}: Detected or specified gene ID type.
 #'   \item \code{organism}: Organism used.
+#'   \item \code{gene_length}: Gene length information, when available.
 #'   \item \code{warnings}: Validation warnings generated during import.
-#'   \item \code{groups}: (optional) Named list with group sizes if a
-#'     \code{Group} column is present in metadata.
-#'   \item \code{gene_annotation}: Matrix with annotation of all possible genes
-#'   of the provided data set.
-#'   \item \code{warnings}: Validation warnings generated during import,
-#'   including automatic detection steps.
-#'}
+#'   \item \code{groups}: Optional named list with group sizes if a
+#'   \code{Group} column is present in metadata.
+#' }
 #'
 #' @details
 #' This function serves as the entry point of the RNA-seq analysis workflow.
@@ -85,45 +89,49 @@
 #' intervention by automatically detecting key structural components such as
 #' gene identifiers and sample labels.
 #'
-#' The function does not perform normalization or transformation of counts.
+#' The function does not perform normalization, transformation, or functional
+#' gene annotation. Gene annotation can be added as a separate step using
+#' \code{rna_annotate()}.
 #'
 #' @examples
 #' \dontrun{
 #' # Basic import with metadata
-#'   rna_import(project = my_project,
-#'              count_matrix = counts_df,
-#'              metadata = meta_df)
+#' rna_import(project = my_project,
+#'            count_matrix = counts_df,
+#'            metadata = meta_df)
 #'
 #' # Import with metadata and specifying an organism
-#'   rna_import(my_project,
-#'              count_matrix = counts_df,
-#'              metadata = meta_df,
-#'              organism = "mouse")
+#' rna_import(my_project,
+#'            count_matrix = counts_df,
+#'            metadata = meta_df,
+#'            organism = "mouse")
 #'
 #' # Import with a specific format
-#'   rna_import(my_project,
-#'              count_matrix = counts_df,
-#'              metadata = meta_df,
-#'              format = "star")
-#'  }
+#' rna_import(my_project,
+#'            count_matrix = counts_df,
+#'            metadata = meta_df,
+#'            format = "star")
+#' }
 #'
 #' @importFrom stats na.omit
 #'
 #' @export
 
-rna_import <- function(project,
-                       count_matrix,
-                       metadata = NULL,
-                       format = c("clean", "hisat2", "star", "featureCounts", "tximport"),
-                       gene_col = NULL,
-                       group_col = NULL,
-                       gene_id_type = c("auto", "ENSEMBL", "SYMBOL", "ENTREZ"),
-                       organism = c("auto", "mouse", "human", "zebrafish"),
-                       rename_samples = NULL,
-                       clean_names = TRUE,
-                       strict = TRUE,
-                       save = TRUE,
-                       envir = parent.frame()
+
+rna_import <- function(
+    project,
+    count_matrix,
+    metadata = NULL,
+    format = c("clean", "hisat2", "star", "featureCounts", "tximport"),
+    gene_col = NULL,
+    group_col = NULL,
+    gene_id_type = c("auto", "ENSEMBL", "SYMBOL", "ENTREZ"),
+    organism = c("auto", "mouse", "human", "zebrafish"),
+    rename_samples = NULL,
+    clean_names = TRUE,
+    strict = TRUE,
+    save = TRUE,
+    envir = parent.frame()
 ) {
 
 gene_id_type <- match.arg(gene_id_type)
@@ -134,9 +142,20 @@ format <- match.arg(format)
 # 1. Get active project
 # =============================================================================
 
-if (is.null(project)) {
-  stop("Project must be provided. Use rna_project() first.")
+if (missing(project) || is.null(project)) {
+  stop(
+    "Project must be provided. Create a project using rna_project() first.",
+    call. = FALSE
+  )
 }
+
+if (!inherits(project, "rna_project")) {
+  stop(
+    "Invalid project object. Please create a valid project using rna_project() first.",
+    call. = FALSE
+  )
+}
+
 proj <- project
 
 # =============================================================================
@@ -341,35 +360,28 @@ if (organism == "auto") {
 }
 
 # =============================================================================
-# 8. Map annotation & Extract Length
+# 8. Extract gene length
 # =============================================================================
 
-if (length(errors) > 0 && strict) {
-  stop(paste(errors, collapse = "\n"))
-}
-
-gene_ids <- count_matrix_counts[[gene_col]]
-gene_ids_clean <- sub("\\..*$", "", gene_ids)
-
-gene_annotation <- .map_gene_annotation(
-  gene_ids_clean,
-  organism = organism
-)
-
-if (is.null(gene_annotation)) {
-
-  gene_annotation <- data.frame(gene_id = gene_ids_clean, stringsAsFactors = FALSE)
-
-}
+gene_length <- NULL
 
 possible_length_cols <- c("Length", "LENGTH", "length")
 length_col_found <- intersect(possible_length_cols, colnames(count_matrix))
 
 if (length(length_col_found) > 0) {
 
-  idx <- match(count_matrix_counts[[gene_col]], count_matrix[[gene_col]])
-  gene_annotation$gene_length <- count_matrix[[length_col_found[1]]][idx]
+  source_ids <- as.character(count_matrix[[gene_col]])
+  source_ids_clean <- sub("\\..*$", "", source_ids)
 
+  target_ids <- as.character(count_matrix_counts[[gene_col]])
+
+  idx <- match(target_ids, source_ids_clean)
+
+  gene_length <- data.frame(
+    gene_id = target_ids,
+    gene_length = as.numeric(count_matrix[[length_col_found[1]]][idx]),
+    stringsAsFactors = FALSE
+  )
 }
 
 # =============================================================================
@@ -667,7 +679,7 @@ obj <- list(
   gene_id_type = gene_id_type,
   organism = organism,
   groups = group_info,
-  gene_annotation = gene_annotation
+  gene_length = gene_length
 )
 
 class(obj) <- "imp_data"

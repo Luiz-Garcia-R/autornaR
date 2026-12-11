@@ -559,21 +559,29 @@ if (remove_isolated && nrow(edges) > 0L) {
 
 if (view == "module_detail") {
 
-  gene_map <- .get_gene_annotation(proj)
-
-  gene_map <- .align_gene_annotation(
-    gene_map,
-    t(wgcna_obj$datExpr)
+  gene_map <- .get_gene_annotation(
+    proj,
+    required = FALSE
   )
 
-  gene_idx <- match(
-    nodes$name,
-    gene_map$gene_id
+  if (!is.null(gene_map)) {
+
+    gene_map <- .align_gene_annotation(
+      gene_map,
+      t(wgcna_obj$datExpr)
+    )
+
+  }
+
+  # Obtain gene labels, falling back to original IDs
+  nodes$symbol <- unname(
+    .get_gene_labels(
+      genes = nodes$name,
+      gene_annotation = gene_map,
+      unique = FALSE
+    )
   )
 
-  nodes$symbol <- gene_map$symbol[gene_idx]
-
-  # Fallback to ENSEMBL when symbol is unavailable
   nodes$label <- ifelse(
     is.na(nodes$symbol) | nodes$symbol == "",
     nodes$name,

@@ -690,24 +690,30 @@ pathway_ids <- names(pathways)
 # 6. Map gene sets to WGCNA identifiers
 # =============================================================================
 
+gene_map <- NULL
+
 # ===============================================
 # 6.1. Gene annotation
 # ===============================================
 
-gene_map <- NULL
-
 if (pathway_id_type_used != "gene_id") {
 
-  gene_map <- .get_gene_annotation(proj)
+  gene_map <- .get_gene_annotation(
+    proj,
+    required = FALSE
+  )
 
-  if (
-    is.null(gene_map) ||
-    !is.data.frame(gene_map)
-  ) {
+  if (is.null(gene_map)) {
     stop(
       "Gene annotation is required to map gene sets ",
-      "to WGCNA identifiers."
+      "to WGCNA identifiers when pathway_id_type is '",
+      pathway_id_type_used,
+      "'. Run rna_annotate() first."
     )
+  }
+
+  if (!is.data.frame(gene_map)) {
+    stop("Invalid gene annotation structure.")
   }
 
   required_annotation <- c(
@@ -748,24 +754,17 @@ if (pathway_id_type_used == "gene_id") {
 
 } else {
 
-  gene_map <- gene_map[
-    match(network_genes, gene_map$gene_id),
-    ,
-    drop = FALSE
-  ]
-
   external_ids <- as.character(
     gene_map[[pathway_id_type_used]]
   )
 
   valid_mapping <- (
     !is.na(external_ids) &
-      external_ids != "" &
-      !is.na(gene_map$gene_id)
+      external_ids != ""
   )
 
   id_lookup <- split(
-    as.character(gene_map$gene_id[valid_mapping]),
+    network_genes[valid_mapping],
     external_ids[valid_mapping]
   )
 
@@ -1230,38 +1229,38 @@ class(obj) <- "wgcna_enrichment_result"
 
 .print_block("Overview", function() {
 
-  cat("Class: wgcna_enrichment_result\n")
+  cat("Class:               wgcna_enrichment_result\n")
 
   cat(
-    "Organism: ",
+    "Organism:            ",
     organism,
     "\n",
     sep = ""
   )
 
   cat(
-    "Gene set source: ",
+    "Gene set source:     ",
     pathway_source,
     "\n",
     sep = ""
   )
 
   cat(
-    "Modules analyzed: ",
+    "Modules analyzed:    ",
     length(rankings),
     "\n",
     sep = ""
   )
 
   cat(
-    "Pathways tested: ",
+    "Pathways tested:     ",
     length(pathways_mapped),
     "\n",
     sep = ""
   )
 
   cat(
-    "Enrichment tests: ",
+    "Enrichment tests:    ",
     nrow(enrichment),
     "\n",
     sep = ""

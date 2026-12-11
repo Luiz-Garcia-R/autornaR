@@ -117,8 +117,7 @@ rna_project <- function(project_name = NULL) {
 
   # Message
   message(
-    "New RNA project initialized. ID: ",
-    project_id
+    "New RNA project initialized."
   )
 
   return(invisible(obj))

@@ -3,15 +3,7 @@
 # ============================================================================ #
 
 # =============================================================================
-# 1. Global cache environment
-# =============================================================================
-#' @keywords internal
-
-.autornar_cache <- new.env(parent = emptyenv())
-.autornar_cache$gene_maps <- list()
-
-# =============================================================================
-# 2. Auxiliary print functions
+# Auxiliary print functions
 # =============================================================================
 #' @keywords internal
 
@@ -31,7 +23,7 @@
 }
 
 # =============================================================================
-# 3. Attach to project
+# Attach to project
 # =============================================================================
 #' @keywords internal
 
@@ -56,7 +48,7 @@
   proj[[slot]][[subtype]] <- obj
 
   # ===============================================
-  # 3.1. Logs
+  # Logs
   # ===============================================
 
   if (is.null(proj$logs)) {
@@ -72,7 +64,7 @@
 }
 
 # =============================================================================
-# 4. Set seed
+# Set seed
 # =============================================================================
 #' @keywords internal
 
@@ -90,7 +82,7 @@
 }
 
 # =============================================================================
-# 5. Reset seed
+# Reset seed
 # =============================================================================
 #' @keywords internal
 
@@ -101,53 +93,7 @@
 }
 
 # =============================================================================
-# 6. Get Biomart dataset
-# =============================================================================
-#' @keywords internal
-
-.get_biomart_dataset <- function(organism) {
-
-  organism <- tolower(organism)
-
-  switch(organism,
-         "human" = "hsapiens_gene_ensembl",
-         "mouse" = "mmusculus_gene_ensembl",
-         "zebrafish" = "drerio_gene_ensembl",
-         stop("Unsupported organism: ", organism)
-  )
-}
-
-# =============================================================================
-# 7. Order contrast levels
-# =============================================================================
-#' @keywords internal
-
-.order_contrast_levels <- function(levels_vec) {
-
-  stopifnot(length(levels_vec) == 2)
-
-  baseline_patterns <- c(
-    "^control$", "^ctrl$", "^baseline$", "^vehicle$",
-    "^untreated$", "^mock$", "^hd$", "^wt$"
-  )
-
-  lv_lower <- tolower(levels_vec)
-
-  is_baseline <- sapply(
-    lv_lower,
-    function(x) any(grepl(paste(baseline_patterns, collapse = "|"), x))
-  )
-
-  if (sum(is_baseline) == 1) {
-    return(levels_vec[c(which(is_baseline), which(!is_baseline))])
-  }
-
-  # deterministic fallback
-  sort(levels_vec)
-}
-
-# =============================================================================
-# 8. Check dependencies
+# Check dependencies
 # =============================================================================
 #' @keywords internal
 
@@ -159,6 +105,16 @@
   ]
 
   if (length(missing) > 0) {
+
+    if (bioc && !requireNamespace("BiocManager", quietly = TRUE)) {
+      stop(
+        "Package 'BiocManager' is required to install ",
+        "the missing Bioconductor dependencies.\n\n",
+        "Install it using:\n",
+        "install.packages('BiocManager')",
+        call. = FALSE
+      )
+    }
 
     installer <- if (bioc) {
       paste0(
@@ -187,7 +143,7 @@
 }
 
 # =============================================================================
-# 9. Smart pathway naming
+# Smart pathway naming
 # =============================================================================
 #' @keywords internal
 
@@ -259,7 +215,7 @@
 }
 
 # =============================================================================
-# 10. Go enrichment
+# Go enrichment
 # =============================================================================
 #' @keywords internal
 
@@ -311,7 +267,7 @@
 }
 
 # =============================================================================
-# 11. Heatmap gene selection
+# Heatmap gene selection
 # =============================================================================
 #' @keywords internal
 
@@ -364,140 +320,168 @@
 }
 
 # =============================================================================
-# 12. Convert gene ids
+# Resolve gene identifiers
 # =============================================================================
 #' @keywords internal
 
-.convert_gene_ids <- function(genes,
-                              from = "SYMBOL",
-                              to = "ENSEMBL",
-                              organism = "human") {
+.resolve_gene_ids <- function(genes,
+                              expr_mat,
+                              gene_annotation = NULL) {
 
-  pkgs <- c("AnnotationDbi")
+  if (is.null(genes) || length(genes) == 0) {
+    stop("'genes' must contain at least one gene identifier.")
+  }
 
-  if (organism == "human") pkgs <- c(pkgs, "org.Hs.eg.db")
-  if (organism == "mouse") pkgs <- c(pkgs, "org.Mm.eg.db")
-  if (organism == "zebrafish") pkgs <- c(pkgs, "org.Dr.eg.db")
+  genes <- as.character(genes)
 
-  .check_dependencies(pkgs)
-  db <- switch(
-    organism,
-    human = org.Hs.eg.db::org.Hs.eg.db,
-    mouse = org.Mm.eg.db::org.Mm.eg.db,
-    zebrafish = org.Dr.eg.db::org.Dr.eg.db,
-    stop("Unsupported organism")
-  )
-  keytype <- switch(
-    from,
-    SYMBOL = "SYMBOL",
-    ENSEMBL = "ENSEMBL",
-    stop("Unsupported 'from' type")
-  )
-  column <- switch(
-    to,
-    SYMBOL = "SYMBOL",
-    ENSEMBL = "ENSEMBL",
-    stop("Unsupported 'to' type")
-  )
-  mapped <- AnnotationDbi::mapIds(
-    db,
-    keys = genes,
-    keytype = keytype,
-    column = column,
-    multiVals = "first"
-  )
+  if (anyNA(genes) || any(genes == "")) {
+    stop("'genes' cannot contain NA or empty values.")
+  }
 
-  mapped <- unname(mapped)
-  mapped[is.na(mapped)] <- genes[is.na(mapped)]
+  gene_ids <- rownames(expr_mat)
 
-  return(mapped)
-}
+  if (is.null(gene_ids)) {
+    stop("Expression matrix must contain gene IDs as rownames.")
+  }
 
+  resolved <- character()
+  missing <- character()
+  ambiguous <- character()
 
-# =============================================================================
-# 13. Map gene symbols
-# =============================================================================
-#' @keywords internal
+  # Normalize Ensembl version suffixes for matching
+  clean_ids <- sub("\\..*$", "", gene_ids)
 
-.map_gene_annotation <- function(genes, organism = "human") {
+  for (gene in genes) {
 
-  pkgs <- c("AnnotationDbi")
+    # Direct ID match
+    idx <- match(gene, gene_ids)
 
-  if (organism == "human") pkgs <- c(pkgs, "org.Hs.eg.db")
-  if (organism == "mouse") pkgs <- c(pkgs, "org.Mm.eg.db")
-  if (organism == "zebrafish") pkgs <- c(pkgs, "org.Dr.eg.db")
+    if (!is.na(idx)) {
+      resolved <- c(resolved, gene_ids[idx])
+      next
+    }
 
-  .check_dependencies(pkgs)
+    # Symbol lookup
+    if (!is.null(gene_annotation)) {
 
-  db <- switch(
-    organism,
-    human = org.Hs.eg.db::org.Hs.eg.db,
-    mouse = org.Mm.eg.db::org.Mm.eg.db,
-    zebrafish = org.Dr.eg.db::org.Dr.eg.db
-  )
+      if (!all(c("gene_id", "symbol") %in%
+               colnames(gene_annotation))) {
+        stop("Invalid gene annotation structure.")
+      }
 
-  genes_clean <- sub("\\..*$", "", genes)
+      idx <- which(
+        !is.na(gene_annotation$symbol) &
+          gene_annotation$symbol == gene
+      )
 
-  map <- AnnotationDbi::select(
-    db,
-    keys = genes_clean,
-    keytype = "ENSEMBL",
-    columns = c("SYMBOL", "ENTREZID")
-  )
+      if (length(idx) > 0) {
 
-  map <- map[!duplicated(map$ENSEMBL), ]
+        annotation_ids <- sub(
+          "\\..*$",
+          "",
+          gene_annotation$gene_id[idx]
+        )
 
-  gene_map <- data.frame(
-    gene_id = genes_clean,
-    symbol = map$SYMBOL[match(genes_clean, map$ENSEMBL)],
-    entrez = map$ENTREZID[match(genes_clean, map$ENSEMBL)],
-    stringsAsFactors = FALSE
-  )
+        matched_ids <- gene_ids[
+          clean_ids %in% annotation_ids
+        ]
 
-  return(gene_map)
-}
+        matched_ids <- unique(matched_ids)
 
-# =============================================================================
-# 14. Convert gene symbols
-# =============================================================================
-#' @keywords internal
+        if (length(matched_ids) > 0) {
 
-.convert_expr_to_symbols <- function(expr, proj) {
+          if (length(matched_ids) > 1) {
+            ambiguous <- c(ambiguous, gene)
+          }
 
-  gene_map <- .get_gene_annotation(proj)
+          resolved <- c(resolved, matched_ids)
+          next
+        }
+      }
+    }
 
-  gene_symbols <- gene_map$symbol[
-    match(
-      rownames(expr),
-      gene_map$gene_id
+    missing <- c(missing, gene)
+  }
+
+  resolved <- unique(resolved)
+
+  if (length(ambiguous) > 0) {
+    warning(
+      "Some gene symbols matched multiple gene IDs: ",
+      paste(unique(ambiguous), collapse = ", "),
+      ". All matching IDs were retained.",
+      call. = FALSE
     )
-  ]
+  }
 
-  gene_symbols[
-    is.na(gene_symbols) |
-      gene_symbols == ""
-  ] <- rownames(expr)[
-    is.na(gene_symbols) |
-      gene_symbols == ""
-  ]
+  if (length(missing) > 0) {
+    warning(
+      "Some genes could not be resolved and were ignored: ",
+      paste(unique(missing), collapse = ", "),
+      call. = FALSE
+    )
+  }
 
-  valid <- !is.na(gene_symbols) &
-    gene_symbols != ""
+  if (length(resolved) == 0) {
+    stop(
+      "None of the supplied genes were found in the expression matrix ",
+      "or available annotation."
+    )
+  }
 
-  expr <- expr[valid, , drop = FALSE]
-
-  rownames(expr) <- gene_symbols[valid]
-
-  expr <- rowsum(
-    expr,
-    group = rownames(expr)
-  )
-
-  as.matrix(expr)
+  resolved
 }
 
 # =============================================================================
-# 15. Get gene annotation
+# Get gene labels
+# =============================================================================
+#' @keywords internal
+
+.get_gene_labels <- function(genes,
+                             gene_annotation = NULL,
+                             unique = TRUE) {
+
+  genes <- as.character(genes)
+
+  # Default labels: original gene IDs
+  gene_labels <- genes
+
+  if (!is.null(gene_annotation)) {
+
+    if (!all(c("gene_id", "symbol") %in%
+             colnames(gene_annotation))) {
+      stop("Invalid gene annotation structure.")
+    }
+
+    annotation_ids <- sub(
+      "\\..*$",
+      "",
+      gene_annotation$gene_id
+    )
+
+    genes_clean <- sub("\\..*$", "", genes)
+
+    idx <- match(genes_clean, annotation_ids)
+
+    mapped_symbols <- gene_annotation$symbol[idx]
+
+    valid_symbols <- !is.na(mapped_symbols) &
+      mapped_symbols != ""
+
+    gene_labels[valid_symbols] <- mapped_symbols[valid_symbols]
+  }
+
+  if (unique) {
+    gene_labels <- make.unique(gene_labels)
+  }
+
+  names(gene_labels) <- genes
+
+  gene_labels
+}
+
+# =============================================================================
+# Get gene annotation
 # =============================================================================
 #' @keywords internal
 
@@ -525,7 +509,7 @@
 }
 
 # =============================================================================
-# 16. Detect organism
+# Detect organism
 # =============================================================================
 #' @keywords internal
 #' @importFrom stats na.omit
@@ -543,7 +527,7 @@
 }
 
 # =============================================================================
-# 17. Normalize sample names
+# Normalize sample names
 # =============================================================================
 #' @keywords internal
 
@@ -562,64 +546,7 @@
 }
 
 # =============================================================================
-# 18. Get biomart gene info
-# =============================================================================
-#' @keywords internal
-
-.get_biomart_gene_info <- function(gene_ids, organism) {
-
-  dataset <- switch(
-    tolower(organism),
-    "human"     = "hsapiens_gene_ensembl",
-    "mouse"     = "mmusculus_gene_ensembl",
-    "zebrafish" = "drerio_gene_ensembl",
-    "mmusculus_gene_ensembl"
-  )
-
-  ensembl <- biomaRt::useEnsembl(
-    biomart = "genes",
-    dataset = dataset
-  )
-
-  gene_info <- biomaRt::getBM(
-    attributes = c(
-      "ensembl_gene_id",
-      "external_gene_name",
-      "gene_biotype",
-      "description",
-      "transcript_biotype",
-      "start_position",
-      "end_position"
-    ),
-    filters = "ensembl_gene_id",
-    values = unique(gene_ids),
-    mart = ensembl
-  )
-
-  gene_info$gene_length <- gene_info$end_position - gene_info$start_position + 1
-
-  return(gene_info)
-}
-
-# =============================================================================
-# 19. Clean gene ids
-# =============================================================================
-#' @keywords internal
-
-.clean_gene_ids <- function(expr_mat) {
-
-  gene_ids <- rownames(expr_mat)
-  gene_ids_clean <- sub("\\..*$", "", gene_ids)
-
-  tibble::tibble(
-    original_id = gene_ids,
-    ensembl_gene_id = gene_ids_clean
-  )
-
-}
-
-# =============================================================================
-# 20. Bootstrap AUC
+# Bootstrap AUC
 # =============================================================================
 #' @keywords internal
 
@@ -637,7 +564,7 @@
     df_boot <- df[idx, , drop = FALSE]
 
     # ===============================================
-    # 20.1. prediction
+    # prediction
     # ===============================================
 
     if (method == "single_gene") {
@@ -678,7 +605,7 @@
     }
 
     # ===============================================
-    # 20.2. ROC
+    # ROC
     # ===============================================
 
     if (length(unique(pred)) < 2) {
@@ -686,13 +613,13 @@
       next
     }
 
-    roc_obj <- pROC::roc(
+    logistic_obj <- pROC::roc(
       df_boot[[group_col]],
       pred,
       quiet = TRUE
     )
 
-    aucs[i] <- as.numeric(pROC::auc(roc_obj))
+    aucs[i] <- as.numeric(pROC::auc(logistic_obj))
   }
 
   aucs <- aucs[!is.na(aucs)]
@@ -707,7 +634,7 @@
 
 
 # =============================================================================
-# 21. Prepare expression data for WGCNA
+# Prepare expression data for WGCNA
 # =============================================================================
 #' @keywords internal
 
@@ -719,7 +646,7 @@
 ) {
 
 # ===============================================
-# 21.1. Validate arguments
+# Validate arguments
 # ===============================================
 
 if (!is.null(genes_n)) {
@@ -745,7 +672,7 @@ if (!is.logical(verbose) ||
 }
 
 # ===============================================
-# 21.2. Validate expression matrix
+# Validate expression matrix
 # ===============================================
 
 if (!is.matrix(expr_mat) || !is.numeric(expr_mat)) {
@@ -778,7 +705,7 @@ if (is.null(rownames(expr_mat)) ||
 expr <- expr_mat
 
 # ===============================================
-# 21.3. Validate and align metadata
+# Validate and align metadata
 # ===============================================
 
 if (is.null(metadata) || !is.data.frame(metadata)) {
@@ -826,7 +753,7 @@ if (length(missing_samples) > 0L) {
 metadata <- metadata[colnames(expr), , drop = FALSE]
 
 # ===============================================
-# 21.4. Record initial dimensions
+# Record initial dimensions
 # ===============================================
 
 initial_genes <- rownames(expr)
@@ -844,7 +771,7 @@ if (verbose) {
 }
 
 # ===============================================
-# 21.5. Exclude genes with invalid or zero variance
+# Exclude genes with invalid or zero variance
 # ===============================================
 
 gene_var <- apply(expr, 1L, stats::var)
@@ -861,7 +788,7 @@ if (nrow(expr) < 2L) {
 }
 
 # ===============================================
-# 21.6. Select most variable genes
+# Select most variable genes
 # ===============================================
 
 ord <- order(gene_var, decreasing = TRUE)
@@ -887,14 +814,14 @@ if (verbose) {
 }
 
 # ===============================================
-# 21.7. Prepare data for WGCNA
+# Prepare data for WGCNA
 # ===============================================
 
 # WGCNA expects samples in rows and genes in columns.
 datExpr <- t(expr)
 
 # ===============================================
-# 21.8. Quality control
+# Quality control
 # ===============================================
 
 gsg <- WGCNA::goodSamplesGenes(
@@ -938,7 +865,7 @@ if (nrow(datExpr) < 3L || ncol(datExpr) < 2L) {
 }
 
 # ===============================================
-# 21.9. Return prepared data and provenance
+# Return prepared data and provenance
 # ===============================================
 
 list(
@@ -962,7 +889,7 @@ list(
 }
 
 # =============================================================================
-# 22. Prepare expression data for WGCNA
+# Prepare expression data for WGCNA
 # =============================================================================
 #' @keywords internal
 
@@ -972,7 +899,7 @@ list(
   genes_modules <- wgcna_obj$genes_modules
 
   # ===============================================
-  # 22.1. Intramodular connectivity
+  # Intramodular connectivity
   # ===============================================
 
   connectivity <- vector("list", length(net$blockGenes))
@@ -1001,7 +928,7 @@ list(
   connectivity <- do.call(rbind, connectivity)
 
   # ===============================================
-  # 22.2. Module membership (kME)
+  # Module membership (kME)
   # ===============================================
 
   kME_matrix <- stats::cor(
@@ -1036,7 +963,7 @@ list(
   }, numeric(1))
 
   # ===============================================
-  # 22.3. Organize gene metrics
+  # Organize gene metrics
   # ===============================================
 
   connectivity_idx <- match(
@@ -1056,7 +983,7 @@ list(
   )
 
   # ===============================================
-  # 22.4. Safe summary functions
+  # Safe summary functions
   # ===============================================
 
   safe_mean <- function(x) {
@@ -1070,7 +997,7 @@ list(
   }
 
   # ===============================================
-  # 22.5. Module summary
+  # Module summary
   # ===============================================
 
   module_data <- gene_metrics[
@@ -1115,7 +1042,7 @@ list(
 }
 
 # =============================================================================
-# 23. Build independent WGCNA network for a group
+# Build independent WGCNA network for a group
 # =============================================================================
 #' @keywords internal
 
@@ -1180,7 +1107,7 @@ list(
 }
 
 # =============================================================================
-# 24. Calculate module hub stability
+# Calculate module hub stability
 # =============================================================================
 #' @keywords internal
 
@@ -1192,7 +1119,7 @@ list(
 ) {
 
   # ===============================================
-  # 24.1. Align genes and module assignments
+  # Align genes and module assignments
   # ===============================================
 
   common_genes <- intersect(
@@ -1234,7 +1161,7 @@ list(
   }
 
   # ===============================================
-  # 24.2. Calculate module eigengenes using fixed module membership
+  # Calculate module eigengenes using fixed module membership
   # ===============================================
 
   module_colors <- setNames(
@@ -1255,7 +1182,7 @@ list(
   )$eigengenes
 
   # ===============================================
-  # 24.3. Calculate module membership and hub stability
+  # Calculate module membership and hub stability
   # ===============================================
 
   results <- vector("list", length(modules))
@@ -1308,7 +1235,7 @@ list(
     if (n_genes < 3) next
 
     # ===============================================
-    # 24.4. Identify top hubs
+    # Identify top hubs
     # ===============================================
 
     n_hubs <- max(
@@ -1335,7 +1262,7 @@ list(
     )
 
     # ===============================================
-    # 24.5. Calculate stability metrics
+    # Calculate stability metrics
     # ===============================================
 
     kME_correlation <- if (
@@ -1363,7 +1290,7 @@ list(
   }
 
   # ===============================================
-  # 24.6. Return results
+  # Return results
   # ===============================================
 
   results <- Filter(Negate(is.null), results)
@@ -1380,7 +1307,7 @@ list(
 }
 
 # =============================================================================
-# 25. Calculate intramodular adjacency and extract network edges
+# Calculate intramodular adjacency and extract network edges
 # =============================================================================
 #' @keywords internal
 
@@ -1393,7 +1320,7 @@ list(
 ) {
 
   # ===============================================
-  # 25.1. Retrieve network information
+  # Retrieve network information
   # ===============================================
 
   net <- wgcna_obj$network
@@ -1404,7 +1331,7 @@ list(
   }
 
     # ===============================================
-    # 25.1.1. Validate hub quantile
+    # Validate hub quantile
     # ===============================================
 
     if (!is.numeric(hub_quantile) ||
@@ -1420,7 +1347,7 @@ list(
     }
 
   # ===============================================
-  # 25.2. Identify module genes
+  # Identify module genes
   # ===============================================
 
   module <- as.character(module)
@@ -1483,7 +1410,7 @@ list(
   }
 
   # ===============================================
-  # 25.3. Match genes to expression matrix
+  # Match genes to expression matrix
   # ===============================================
 
   gene_idx <- match(
@@ -1499,7 +1426,7 @@ list(
   }
 
   # ===============================================
-  # 25.4. Build node table
+  # Build node table
   # ===============================================
 
   nodes <- data.frame(
@@ -1511,7 +1438,7 @@ list(
   )
 
   # ===============================================
-  # 25.5. Reconstruct adjacency by block
+  # Reconstruct adjacency by block
   # ===============================================
 
   edge_list <- vector("list", length(net$blockGenes))
@@ -1619,7 +1546,7 @@ list(
 }
 
   # ===============================================
-  # 25.6. Combine edges
+  # Combine edges
   # ===============================================
 
   edge_list <- Filter(
@@ -1644,7 +1571,7 @@ list(
   }
 
   # ===============================================
-  # 25.7. Return results
+  # Return results
   # ===============================================
 
   list(
@@ -1661,7 +1588,7 @@ list(
 }
 
 # =============================================================================
-# 26. Get group-specific WGCNA data
+# Get group-specific WGCNA data
 # =============================================================================
 #' @keywords internal
 
@@ -1675,7 +1602,7 @@ list(
   MEs <- wgcna_obj$MEs
 
   # ===============================================
-  # 26.1. Global analysis
+  # Global analysis
   # ===============================================
 
   if (is.null(group)) {
@@ -1687,7 +1614,7 @@ list(
     ))
   }
   # ===============================================
-  # 26.2. Validate group
+  # Validate group
   # ===============================================
 
   if (!is.character(group) ||
@@ -1701,7 +1628,7 @@ list(
   }
 
   # ===============================================
-  # 26.3. Retrieve metadata
+  # Retrieve metadata
   # ===============================================
 
   metadata <- .get_meta(project)
@@ -1728,7 +1655,7 @@ list(
   }
 
   # ===============================================
-  # 26.4. Align metadata to expression matrix
+  # Align metadata to expression matrix
   # ===============================================
 
   meta_idx <- match(rownames(datExpr), metadata$Sample)
@@ -1758,7 +1685,7 @@ list(
   }
 
   # ===============================================
-  # 26.5. Select group samples
+  # Select group samples
   # ===============================================
 
   group_idx <- which(
@@ -1784,7 +1711,7 @@ list(
   ]
 
   # ===============================================
-  # 26.6. Align eigengenes
+  # Align eigengenes
   # ===============================================
 
   if (is.null(rownames(MEs)) ||
@@ -1827,4 +1754,145 @@ list(
     group = group,
     n_samples = length(group_idx)
   )
+}
+
+
+# =============================================================================
+# Read GTF annotation
+# =============================================================================
+#' @keywords internal
+
+.read_gtf_annotation <- function(gtf_file) {
+
+.check_dependencies("S4Vectors", bioc = TRUE)
+
+# =================================================
+# Validate input
+# =================================================
+
+if (is.null(gtf_file) ||
+    !is.character(gtf_file) ||
+    length(gtf_file) != 1 ||
+    is.na(gtf_file) ||
+    !nzchar(trimws(gtf_file))) {
+  stop("A valid GTF file path must be provided.")
+}
+
+if (!file.exists(gtf_file)) {
+  stop("GTF file not found: ", gtf_file)
+}
+
+if (dir.exists(gtf_file)) {
+  stop("The provided GTF path points to a directory, not a file.")
+}
+
+if (file.access(gtf_file, mode = 4) != 0) {
+  stop("The provided GTF file cannot be read.")
+}
+
+# =================================================
+# Import GTF
+# ===============================================
+
+.check_dependencies(
+  "rtracklayer",
+  bioc = TRUE
+)
+
+gtf <- tryCatch(
+
+  rtracklayer::import(gtf_file),
+
+  error = function(e) {
+    stop(
+      "Could not import GTF file.\n",
+      "Original error: ",
+      conditionMessage(e),
+      call. = FALSE
+    )
+  }
+)
+
+# ===============================================
+# Retrieve gene features
+# ===============================================
+
+gtf_metadata <- as.data.frame(S4Vectors::mcols(gtf))
+
+
+if (!"type" %in% colnames(gtf_metadata)) {
+  stop("The imported GTF does not contain a 'type' attribute.")
+}
+
+gene_idx <- !is.na(gtf_metadata$type) &
+  gtf_metadata$type == "gene"
+
+if (!any(gene_idx)) {
+  stop("No gene features were found in the GTF file.")
+}
+
+gene_metadata <- gtf_metadata[gene_idx, , drop = FALSE]
+
+# ===============================================
+# Extract gene identifiers and symbols
+# ===============================================
+
+if (!"gene_id" %in% colnames(gene_metadata)) {
+  stop("The GTF file does not contain a 'gene_id' attribute.")
+}
+
+if (!"gene_name" %in% colnames(gene_metadata)) {
+  stop("The GTF file does not contain a 'gene_name' attribute.")
+}
+
+gene_id <- as.character(gene_metadata$gene_id)
+symbol <- as.character(gene_metadata$gene_name)
+
+# ===============================================
+# Validate extracted identifiers
+# ===============================================
+
+valid_ids <- !is.na(gene_id) &
+  nzchar(trimws(gene_id))
+
+gene_id <- gene_id[valid_ids]
+symbol <- symbol[valid_ids]
+
+if (length(gene_id) == 0) {
+  stop("No valid gene identifiers were found in the GTF file.")
+}
+
+# Remove Ensembl version suffixes
+gene_id <- sub("\\..*$", "", gene_id)
+
+# ===============================================
+# Handle duplicated gene identifiers
+# ===============================================
+
+if (anyDuplicated(gene_id)) {
+  warning(
+    "Duplicated gene identifiers detected in the GTF file. ",
+    "Only the first occurrence was retained.",
+    call. = FALSE
+  )
+}
+
+keep <- !duplicated(gene_id)
+
+gene_id <- gene_id[keep]
+symbol <- symbol[keep]
+
+# ===============================================
+# Build annotation table
+# ===============================================
+
+gene_annotation <- data.frame(
+  gene_id = gene_id,
+  symbol = symbol,
+  entrez = NA_character_,
+  stringsAsFactors = FALSE
+)
+
+return(gene_annotation)
+
 }

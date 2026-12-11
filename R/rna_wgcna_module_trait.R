@@ -126,7 +126,6 @@
 #'
 #' @export
 
-
 rna_wgcna_module_trait <- function(
     project,
     group = NULL,

@@ -232,20 +232,10 @@ organism <- .get_organism(proj)
 message("[rna_gsea] Using organism from project:", organism)
 
 comp_obj <- .get_comp(proj)
-gene_map <- .get_gene_annotation(proj)
 
 # =============================================================================
 # 2. Validate input
 # =============================================================================
-
-#  Organism
-orgdb <- switch(
-  organism,
-  mouse     = org.Mm.eg.db::org.Mm.eg.db,
-  human     = org.Hs.eg.db::org.Hs.eg.db,
-  zebrafish = org.Dr.eg.db::org.Dr.eg.db,
-  stop("`organism` must be 'human', 'mouse' or 'zebrafish'.")
-)
 
 res_df <- comp_obj$res
 
@@ -309,10 +299,7 @@ if (ranking_method == "stat") {
 
 names(gene_ranking) <- rownames(res_df)
 
-# ===============================================
-# 3.1. Cleaning and ordering
-# ===============================================
-
+# Cleaning and ordering
 gene_ranking <- gene_ranking[is.finite(gene_ranking)]
 gene_ranking <- sort(gene_ranking, decreasing = TRUE)
 
@@ -358,46 +345,138 @@ if (geneset_collection %in% c("H", "C1", "C6", "C7", "C8")) {
   )
 }
 
-pathways <- split(msig$gene_symbol, msig$gs_name)
-
-# Clean pathway names for plotting
-clean_names <- .smart_pathway_name(names(pathways))
-names(pathways) <- clean_names
-
 # =============================================================================
 # 5. ID conversion
 # =============================================================================
 
 gene_ids <- names(gene_ranking)
 
-gene_symbols <- gene_map$symbol[
-  match(gene_ids, gene_map$gene_id)
-]
+# Normalize Ensembl versions for matching
+clean_gene_ids <- sub("\\..*$", "", gene_ids)
 
-# Smart fallback
-gene_symbols[is.na(gene_symbols) | gene_symbols == ""] <- gene_ids[
-  is.na(gene_symbols) | gene_symbols == ""
-]
+# Map normalized IDs back to original ranking IDs
+ranking_id_lookup <- split(
+  gene_ids,
+  clean_gene_ids
+)
 
-# Ensure valid names
-valid <- !is.na(gene_symbols) & gene_symbols != ""
+# Detect Ensembl gene identifiers
+is_ensembl <- length(gene_ids) > 0 &&
+  all(grepl("^ENS[A-Z]*G[0-9]+$", clean_gene_ids))
 
-gene_ranking <- gene_ranking[valid]
-names(gene_ranking) <- gene_symbols[valid]
+if (is_ensembl) {
 
-# Remove duplicated
-gene_ranking <- tapply(gene_ranking, names(gene_ranking), mean)
-gene_ranking <- sort(gene_ranking, decreasing = TRUE)
+  message(
+    "[rna_gsea] Using Ensembl identifiers directly from MSigDB."
+  )
 
-if (is.null(names(gene_ranking))) {
-  stop("gene_ranking lost its names after aggregation.")
+  # Check MSigDB Ensembl availability
+  if (!"ensembl_gene" %in% colnames(msig)) {
+    stop(
+      "MSigDB does not provide the 'ensembl_gene' column."
+    )
+  }
+
+  msig_ids <- as.character(msig$ensembl_gene)
+
+  valid <- !is.na(msig_ids) & msig_ids != ""
+
+  pathways <- split(
+    msig_ids[valid],
+    msig$gs_name[valid]
+  )
+
+  # Match MSigDB IDs to original ranking IDs
+  pathways <- lapply(pathways, function(pathway) {
+
+    pathway_clean <- sub("\\..*$", "", pathway)
+
+    mapped_ids <- unlist(
+      ranking_id_lookup[
+        intersect(pathway_clean, names(ranking_id_lookup))
+      ],
+      use.names = FALSE
+    )
+
+    unique(mapped_ids)
+  })
+
+} else {
+
+  message(
+    "[rna_gsea] Using gene annotation to map MSigDB symbols."
+  )
+
+  gene_map <- .get_gene_annotation(
+    proj,
+    required = FALSE
+  )
+
+  if (is.null(gene_map)) {
+    stop(
+      "Gene annotation is required because the ranking does not ",
+      "use Ensembl gene identifiers. Run rna_annotate() first."
+    )
+  }
+
+  gene_map <- .align_gene_annotation(
+    gene_map,
+    .get_expr(proj)
+  )
+
+  # Build symbol-to-original-ID lookup
+  gene_symbols <- as.character(gene_map$symbol)
+
+  valid <- !is.na(gene_symbols) &
+    gene_symbols != ""
+
+  id_lookup <- split(
+    gene_map$gene_id[valid],
+    gene_symbols[valid]
+  )
+
+  pathways <- split(
+    msig$gene_symbol,
+    msig$gs_name
+  )
+
+  # Convert symbols to original ranking IDs
+  pathways <- lapply(pathways, function(pathway) {
+
+    mapped_clean_ids <- unlist(
+      id_lookup[
+        intersect(pathway, names(id_lookup))
+      ],
+      use.names = FALSE
+    )
+
+    mapped_ids <- unlist(
+      ranking_id_lookup[
+        intersect(
+          mapped_clean_ids,
+          names(ranking_id_lookup)
+        )
+      ],
+      use.names = FALSE
+    )
+
+    unique(mapped_ids)
+  })
+}
+
+# Remove empty pathways
+pathways <- pathways[lengths(pathways) > 0]
+
+if (length(pathways) == 0) {
+  stop(
+    "No pathways contain genes matching the expression ranking. ",
+    "Check gene identifier compatibility and MSigDB coverage."
+  )
 }
 
 # =============================================================================
 # 6. GSEA
 # =============================================================================
-
-tapply(gene_ranking, names(gene_ranking), median)
 
 gsea_res <- fgsea::fgseaMultilevel(
   pathways = pathways,
@@ -408,12 +487,25 @@ gsea_res <- fgsea::fgseaMultilevel(
 )
 
 gsea_res <- gsea_res[order(gsea_res$padj), ]
-gsea_sig <- gsea_res[gsea_res$padj < padj_gsea, ]
-gsea_top <- utils::head(gsea_sig, top_n)
 
-gsea_res$pathway <- .smart_pathway_name(gsea_res$pathway)
-gsea_res$pathway <- make.unique(gsea_res$pathway)
-names(pathways)  <- .smart_pathway_name(names(pathways))
+# Preserve original MSigDB pathway identifiers
+gsea_res$pathway_id <- as.character(gsea_res$pathway)
+
+# Generate display labels separately
+gsea_res$pathway_label <- .smart_pathway_name(
+  gsea_res$pathway_id
+)
+
+gsea_res$pathway_label <- make.unique(
+  gsea_res$pathway_label
+)
+
+gsea_sig <- gsea_res[
+  !is.na(gsea_res$padj) &
+    gsea_res$padj < padj_gsea,
+]
+
+gsea_top <- utils::head(gsea_sig, top_n)
 
 if (nrow(gsea_res) == 0) {
   warning(
@@ -437,7 +529,7 @@ if (enrich_plot && nrow(gsea_top) > 0) {
       gene_ranking
     ) +
       ggplot2::labs(
-        title = gsea_top$pathway[i],
+        title = gsea_top$pathway_label[i],
         subtitle = paste0(
           "NES = ", round(gsea_top$NES[i], 2),
           " | padj = ", signif(gsea_top$padj[i], 3)
@@ -538,7 +630,7 @@ if (plot_heatmap && nrow(gsea_sig) > 0) {
 
   if (nrow(gsea_heat) > 0) {
 
-    rown <- make.unique(gsea_heat$pathway)
+    rown <- gsea_heat$pathway_label
 
     heat_df <- data.frame(
       row.names = rown,
@@ -596,11 +688,19 @@ seed <- if (is.null(seed)) {
 }
 
 direction_summary <- list(
-  up = sum(gsea_top$NES > 0),
-  down = sum(gsea_top$NES < 0),
+  up = sum(gsea_top$NES > 0, na.rm = TRUE),
+  down = sum(gsea_top$NES < 0, na.rm = TRUE),
   total = nrow(gsea_top),
-  proportion_up = mean(gsea_top$NES > 0),
-  proportion_down = mean(gsea_top$NES < 0)
+  proportion_up = if (nrow(gsea_top) > 0) {
+    mean(gsea_top$NES > 0, na.rm = TRUE)
+  } else {
+    NA_real_
+  },
+  proportion_down = if (nrow(gsea_top) > 0) {
+    mean(gsea_top$NES < 0, na.rm = TRUE)
+  } else {
+    NA_real_
+  }
 )
 
 params <- list(
@@ -614,6 +714,7 @@ params <- list(
   top_n = top_n,
   heatmap_mode = heatmap_mode,
   gene_id_type = proj$input$imp_data$gene_id_type,
+  pathway_id_type = "gene_id",
   seed = seed
 )
 
@@ -626,7 +727,9 @@ obj <- list(
   direction_summary = direction_summary,
   input_summary = list(
     n_genes = length(gene_ranking),
-    gene_id_type = params$gene_id_type
+    n_pathways = length(pathways),
+    gene_id_type = params$gene_id_type,
+    pathway_id_type = params$pathway_id_type
   ),
   plot = heatmap_plot,
   enrich_plots = enrich_plots

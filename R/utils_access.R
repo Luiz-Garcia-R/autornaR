@@ -109,13 +109,17 @@
 }
 
 # Annotation
-.get_gene_annotation <- function(project) {
-  .get_project_object(
-    project,
-    slot = "input",
-    subtype = "imp_data",
-    name = "gene_annotation"
-  )
+.get_gene_annotation <- function(project, required = TRUE) {
+
+  imp <- .get_imp(project)
+
+  gene_annotation <- imp$gene_annotation
+
+  if (is.null(gene_annotation) && required) {
+    stop("Field 'gene_annotation' not found in 'imp_data'.")
+  }
+
+  gene_annotation
 }
 
 # =============================================================================

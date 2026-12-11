@@ -162,18 +162,20 @@ if (!inherits(comp_obj, "rnaCompare")) {
 
 res_df <- as.data.frame(comp_obj$res)
 
-if (is.null(rownames(res_df))) {
+if ("Gene" %in% colnames(res_df)) {
 
-  if (!"Gene" %in% colnames(res_df)) {
+  res_df$Gene <- as.character(res_df$Gene)
+  rownames(res_df) <- res_df$Gene
+
+} else {
+
+  if (is.null(rownames(res_df)) ||
+      identical(rownames(res_df), as.character(seq_len(nrow(res_df))))) {
     stop(
-      "Comparison result has neither row names nor a 'Gene' column."
+      "Comparison result has neither valid row names nor a 'Gene' column."
     )
   }
 
-  rownames(res_df) <- res_df$Gene
-}
-
-if (!"Gene" %in% colnames(res_df)) {
   res_df$Gene <- rownames(res_df)
 }
 
@@ -196,21 +198,24 @@ comparison_label <- paste(
 # 3. Gene annotation
 # =============================================================================
 
-if (is.null(rownames(res_df))) {
-  rownames(res_df) <- res_df$Gene
+expr_mat <- as.matrix(.get_expr(proj))
+
+gene_map <- .get_gene_annotation(proj, required = FALSE)
+
+if (!is.null(gene_map)) {
+  gene_map <- .align_gene_annotation(gene_map, expr_mat)
 }
 
-gene_annotation <- .get_gene_annotation(proj)
-gene_map <- .align_gene_annotation(gene_annotation, res_df)
-res_df$gene_symbol <- gene_map$symbol
-
-res_df$gene_symbol <- ifelse(
-  is.na(res_df$gene_symbol) | res_df$gene_symbol == "",
-  rownames(res_df),
-  res_df$gene_symbol
+res_df$gene_symbol <- unname(
+  .get_gene_labels(
+    genes = res_df$Gene,
+    gene_annotation = gene_map
+  )
 )
 
-sig <- res_df[!is.na(res_df$padj) & res_df$padj < padj_threshold, ]
+# ===============================================
+# 3.1. Define regulation direction
+# ===============================================
 
 is_up <- !is.na(res_df$padj) &
   res_df$padj < padj_threshold &
@@ -224,8 +229,11 @@ up <- res_df$Gene[is_up]
 down <- res_df$Gene[is_down]
 
 res_df$group_color <- factor(
-  ifelse(is_up, "Up",
-         ifelse(is_down, "Down", "NS"))
+  ifelse(
+    is_up, "Up",
+    ifelse(is_down, "Down", "NS")
+  ),
+  levels = c("Up", "Down", "NS")
 )
 
 # =============================================================================
@@ -235,24 +243,19 @@ res_df$group_color <- factor(
 label_df <- NULL
 
 # ===============================================
-# 4.1. gene symbol -> gene ID
+# 4.1. Select user-provided genes
 # ===============================================
+
 if (!is.null(genes)) {
 
-  gene_annotation <- .get_gene_annotation(proj)
-  gene_map <- .align_gene_annotation(gene_annotation, res_df)
-
-  genes_ensembl <- gene_map$gene_id[
-    match(genes, gene_map$symbol)
-  ]
-
-  genes_ensembl <- genes_ensembl[!is.na(genes_ensembl)]
-
-  genes_all <- unique(c(genes, genes_ensembl))
+  genes_use <- .resolve_gene_ids(
+    genes = genes,
+    expr_mat = expr_mat,
+    gene_annotation = gene_map
+  )
 
   label_df <- res_df[
-    res_df$Gene %in% genes_all |
-      res_df$gene_symbol %in% genes,
+    res_df$Gene %in% genes_use,
     ,
     drop = FALSE
   ]
@@ -375,7 +378,7 @@ selected_genes <- NULL
 if (!is.null(label_df)) {
   selected_genes <- list(
     gene_ids = label_df$Gene,
-    gene_symbols = label_df$gene_symbol
+    gene_labels = label_df$gene_symbol
   )
 }
 
@@ -419,6 +422,7 @@ if (verbose) {
   .print_header("RNA Volcano Plot")
 
   .print_block("Summary", function() {
+
     cat("Comparison:   ", comparison_label, "\n")
     cat("Groups:       ", groups[1], "vs", groups[2], "\n")
     cat("Thresholds:    padj <", padj_threshold,
@@ -428,11 +432,17 @@ if (verbose) {
   })
 
   if (!is.null(selected_genes)) {
+
     .print_block("Highlighted genes", function() {
-      n <- length(selected_genes$gene_symbols)
+
+      n <- length(selected_genes$gene_labels)
+
       cat("n =", n, "\n")
 
-      cat(paste(head(selected_genes$gene_symbols, 8), collapse = ", "), "\n")
+      cat(
+        paste(head(selected_genes$gene_labels, 8), collapse = ", "),
+        "\n"
+      )
 
       if (n > 8) cat("...\n")
     })

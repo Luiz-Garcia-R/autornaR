@@ -117,7 +117,7 @@ style <- match.arg(style)
 # =============================================================================
 
 .check_dependencies(c("ggplot2","dplyr"))
-.check_dependencies(c("limma","AnnotationDbi"), bioc = TRUE)
+.check_dependencies(c("limma"), bioc = TRUE)
 
 # =============================================================================
 # 1. Get active project
@@ -129,31 +129,51 @@ expr_mat <- as.matrix(.get_expr(proj))
 metadata <- .get_meta(proj)
 norm_method <- .get_norm_method(proj)
 
-gene_map <- .get_gene_annotation(proj)
-gene_map <- .align_gene_annotation(gene_map, expr_mat)
+gene_map <- .get_gene_annotation(proj, required = FALSE)
+
+if (!is.null(gene_map)) {
+  gene_map <- .align_gene_annotation(gene_map, expr_mat)
+}
 
 # =============================================================================
 # 2. Resolve gene ID
 # =============================================================================
 
-gene_ids <- gene_map$gene_id
-gene_symbols <- gene_map$symbol
+if (length(gene) != 1 || is.na(gene)) {
+  stop("'gene' must contain a single valid gene identifier.")
+}
 
-valid_idx <- which(
-  gene_map$gene_id %in% gene |
-    gene_map$symbol %in% gene
+# Available gene IDs
+gene_ids <- rownames(expr_mat)
+
+if (is.null(gene_ids)) {
+  stop("Expression matrix must contain gene IDs as rownames.")
+}
+
+# Resolve gene ID or symbol
+gene_resolved <- .resolve_gene_ids(
+  genes = gene,
+  expr_mat = expr_mat,
+  gene_annotation = gene_map
 )
 
-if (length(valid_idx) == 0) {
-  stop("Gene not found in expression matrix or annotation.")
+# Boxplot requires exactly one gene ID
+if (length(gene_resolved) != 1) {
+  stop(
+    "The supplied gene identifier resolves to multiple gene IDs. ",
+    "Please provide an unambiguous gene ID."
+  )
 }
 
-gene_use <- gene_ids[valid_idx[1]]
+gene_use <- gene_resolved
 
-gene_label <- gene_symbols[valid_idx[1]]
-if (is.na(gene_label) || gene_label == "") {
-  gene_label <- gene_use
-}
+# Generate display label
+gene_label <- unname(
+  .get_gene_labels(
+    genes = gene_use,
+    gene_annotation = gene_map
+  )
+)
 
 # =============================================================================
 # 3. Build design + contrast

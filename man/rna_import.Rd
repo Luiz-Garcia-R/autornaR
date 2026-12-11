@@ -39,10 +39,11 @@ the gene column automatically. If no suitable column is found, row names
 will be used when possible.}
 
 \item{group_col}{Optional character specifying the column containing sample
-groups. If \code{NULL} (default).}
+groups. If \code{NULL} (default), group information is not explicitly
+selected during import.}
 
 \item{gene_id_type}{Character. Gene identifier type:
-\code{"auto"}, \code{"ENSEMBL"}, \code{"SYMBOL"}, \code{"ENTREZ"}.
+\code{"auto"}, \code{"ENSEMBL"}, \code{"SYMBOL"}, or \code{"ENTREZ"}.
 Default is \code{"auto"}.}
 
 \item{organism}{Character. Organism name:
@@ -51,8 +52,8 @@ Default is \code{"auto"}.}
 \item{rename_samples}{Optional character vector to rename sample columns.
 Must have the same length and order as the detected sample columns.}
 
-\item{clean_names}{Logical. If \code{TRUE}, automatically cleans sample names
-by removing file extensions and special characters.}
+\item{clean_names}{Logical. If \code{TRUE}, automatically cleans sample
+names by removing file extensions and special characters.}
 
 \item{strict}{Logical. If \code{TRUE}, stops execution on validation errors.}
 
@@ -62,7 +63,8 @@ by removing file extensions and special characters.}
 \item{envir}{Environment where to assign the object.}
 }
 \value{
-An object of class \code{"imp_data"}, containing:
+An updated \code{rna_project} object containing the imported RNA-seq data.
+The imported data include:
 \itemize{
 \item \code{data}: Processed count matrix.
 \item \code{metadata}: Metadata table (if provided).
@@ -70,17 +72,14 @@ An object of class \code{"imp_data"}, containing:
 \item \code{n_samples}: Number of samples.
 \item \code{gene_id_type}: Detected or specified gene ID type.
 \item \code{organism}: Organism used.
+\item \code{gene_length}: Gene length information, when available.
 \item \code{warnings}: Validation warnings generated during import.
-\item \code{groups}: (optional) Named list with group sizes if a
+\item \code{groups}: Optional named list with group sizes if a
 \code{Group} column is present in metadata.
-\item \code{gene_annotation}: Matrix with annotation of all possible genes
-of the provided data set.
-\item \code{warnings}: Validation warnings generated during import,
-including automatic detection steps.
 }
 }
 \description{
-Imports and standardizes RNA-seq count matrices from common formats
+Imports and standardizes RNA-seq count data from common formats
 (HISAT2, STAR, featureCounts, tximport, or pre-cleaned matrices).
 
 The function automatically detects gene identifiers (either as a column
@@ -95,6 +94,11 @@ cleaned or manually renamed.
 If metadata is provided, the function automatically detects the sample
 identifier column and validates its correspondence with the count matrix.
 Summary information (e.g., group sizes) is reported when available.
+
+Gene length information is extracted when available in the input data
+and stored separately for downstream normalization methods such as TPM.
+Functional gene annotation is not performed during import and can be
+added separately using \code{rna_annotate()}.
 }
 \details{
 This function serves as the entry point of the RNA-seq analysis workflow.
@@ -102,26 +106,28 @@ It is designed to handle heterogeneous input formats with minimal user
 intervention by automatically detecting key structural components such as
 gene identifiers and sample labels.
 
-The function does not perform normalization or transformation of counts.
+The function does not perform normalization, transformation, or functional
+gene annotation. Gene annotation can be added as a separate step using
+\code{rna_annotate()}.
 }
 \examples{
 \dontrun{
 # Basic import with metadata
-  rna_import(project = my_project,
-             count_matrix = counts_df,
-             metadata = meta_df)
+rna_import(project = my_project,
+           count_matrix = counts_df,
+           metadata = meta_df)
 
 # Import with metadata and specifying an organism
-  rna_import(my_project,
-             count_matrix = counts_df,
-             metadata = meta_df,
-             organism = "mouse")
+rna_import(my_project,
+           count_matrix = counts_df,
+           metadata = meta_df,
+           organism = "mouse")
 
 # Import with a specific format
-  rna_import(my_project,
-             count_matrix = counts_df,
-             metadata = meta_df,
-             format = "star")
- }
+rna_import(my_project,
+           count_matrix = counts_df,
+           metadata = meta_df,
+           format = "star")
+}
 
 }

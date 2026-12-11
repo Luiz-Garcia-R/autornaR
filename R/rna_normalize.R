@@ -261,6 +261,9 @@ if (clean_gene_versions && imp_data$gene_id_type == "ENSEMBL") {
   }
 }
 
+# Preserve the complete gene universe for TPM normalization
+tpm_reference <- counts
+
 metadata <- as.data.frame(imp_data$metadata)
 metadata <- metadata[match(colnames(counts), metadata$Sample), , drop = FALSE]
 
@@ -357,26 +360,86 @@ if (method == "log2") {
   lib_sizes <- colSums(counts)
   norm_counts <- t(t(counts) / lib_sizes * 1e6)
 
+
   # ===============================================
   # 6.3. TPM
   # ===============================================
 
   } else if (method == "tpm") {
 
-  if (is.null(imp_data$gene_annotation) ||
-      !"gene_length" %in% colnames(imp_data$gene_annotation)) {
-    stop("TPM normalization requires a 'gene_length' column in imp_data$gene_annotation.")
-  }
+    gene_length <- imp_data$gene_length
 
-  ann <- imp_data$gene_annotation
-  ann <- ann[match(rownames(counts), ann$gene_id), ]
+    if (is.null(gene_length) ||
+        !is.data.frame(gene_length) ||
+        !all(c("gene_id", "gene_length") %in% colnames(gene_length))) {
 
-  if (any(is.na(ann$gene_length))) {
-    stop("Gene length missing for some genes.")
-  }
+      stop(
+        "TPM normalization requires 'gene_id' and 'gene_length' ",
+        "columns in imp_data$gene_length."
+      )
+    }
 
-  rpk <- counts / (ann$gene_length / 1000)
-  norm_counts <- t(t(rpk) / colSums(rpk) * 1e6)
+    # Match gene lengths to the complete gene universe
+    idx_all <- match(rownames(tpm_reference), gene_length$gene_id)
+
+    if (anyNA(idx_all)) {
+      stop(
+        sum(is.na(idx_all)),
+        " gene(s) in the original expression matrix have no matching gene length."
+      )
+    }
+
+    ann_all <- gene_length[idx_all, , drop = FALSE]
+
+    # Validate gene lengths
+    if (anyNA(ann_all$gene_length) ||
+        any(!is.finite(ann_all$gene_length)) ||
+        any(ann_all$gene_length <= 0)) {
+
+      stop("Gene lengths must be finite, non-missing, and greater than zero.")
+    }
+
+    # Calculate RPK using the complete gene universe
+    rpk_all <- sweep(
+      tpm_reference,
+      1,
+      ann_all$gene_length / 1000,
+      "/"
+    )
+
+    # Calculate library-specific RPK sums before gene filtering
+    rpk_sums <- colSums(rpk_all)
+
+    # Retain only samples surviving outlier removal
+    rpk_sums <- rpk_sums[colnames(counts)]
+
+    if (any(!is.finite(rpk_sums)) || any(rpk_sums <= 0)) {
+      stop(
+        "TPM normalization failed: one or more samples have ",
+        "zero or invalid RPK sums."
+      )
+    }
+
+    # Match gene lengths to the retained expression matrix
+    idx <- match(rownames(counts), rownames(tpm_reference))
+    gene_lengths_retained <- ann_all$gene_length[idx]
+
+    # Calculate RPK for retained genes
+    rpk <- sweep(
+      counts,
+      1,
+      gene_lengths_retained / 1000,
+      "/"
+    )
+
+    # Calculate TPM using the original RPK sums
+    norm_counts <- sweep(
+      rpk,
+      2,
+      rpk_sums,
+      "/"
+    ) * 1e6
+
 
   # ===============================================
   # 6.4.Quantile

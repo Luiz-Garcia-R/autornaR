@@ -91,6 +91,7 @@ Example of metadata:
 The recommended workflow guides users from raw count import to quality control and initial gene evaluation:
 - rna_project() - Create a new rna_project object to store the results from downstream analyses
 - rna_import() - Import and validate raw RNA-seq count data (raw_data + metadata)
+- rna_annotate() - Add gene annotation using org.db or gtf as source
 - rna_normalize() - Normalize data, filter genes, impute missing values, remove outliers
 - rna_qc() - Performs comprehensive quality control (QC) on normalized RNA-seq data
 - rna_save() - Extracts and save the essential components from a object
@@ -103,7 +104,7 @@ For deeper insights and pairwise comparisons:
   - rna_degs() - Identify differentially expressed genes
   - rna_dimred() - Perform PCA and UMAP for dimensionality reduction
   - rna_heatmap() - Visualize top variable genes with heatmaps
-  - rna_roc() - Assess discriminatory power of specific genes
+  - rna_classify() - Assess discriminatory power of specific genes
   - rna_boxplot() - Perform Limma t-tests for gene-level differences
   - rna_sets() - Evaluate differential expressed genes distribution
   - rna_volcano() - Generate volcano plots for differential expression analysis
@@ -142,9 +143,11 @@ meta_df <- data.frame(
 my_project <- rna_project()
 
 # Import counts
-my_project <- rna_import(my_project,
-                        raw_data = raw_counts,
-                        metadata = meta_df)
+my_project <- rna_import(
+  my_project,
+  raw_data = raw_counts,
+  metadata = meta_df
+  )
 
 # Normalize
 my_project <- rna_normalize(my_project)
@@ -156,8 +159,9 @@ my_project <- rna_qc(my_project)
 my_project <- rna_dimred(my_project)
 
 # Differential expression
-my_project <- rna_compare(my_project,
-                          comparison = c("Treatment", "Control"))
+my_project <- rna_compare(
+  my_project,
+  comparison = c("Treatment", "Control"))
 
 # Evaluating top DEGs
 my_project <- rna_degs(my_project)

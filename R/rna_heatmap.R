@@ -128,6 +128,12 @@ proj <- project
 expr_mat <- as.matrix(.get_expr(proj))
 metadata <- .get_meta(proj)
 
+gene_map <- .get_gene_annotation(proj, required = FALSE)
+
+if (!is.null(gene_map)) {
+  gene_map <- .align_gene_annotation(gene_map, expr_mat)
+}
+
 if (is.null(proj$analyses$comparison)) {
   stop("No comparison found. Run rna_compare() first.")
 }
@@ -137,20 +143,6 @@ comp_obj <- .get_comp(proj)
 if (!inherits(comp_obj, "rnaCompare")) {
   stop("Current comparison is not a valid comparison.")
 }
-
-gene_id_type <- .get_gene_id_type(proj)
-organism <- .get_organism(proj)
-
-# =============================================================================
-# 2. Validate input
-# =============================================================================
-
-OrgDb <- switch(
-  organism,
-  human = org.Hs.eg.db::org.Hs.eg.db,
-  mouse = org.Mm.eg.db::org.Mm.eg.db,
-  zebrafish = org.Dr.eg.db::org.Dr.eg.db
-)
 
 if (!"Sample" %in% colnames(metadata))
   stop("Metadata must contain a 'Sample' column.")
@@ -191,8 +183,33 @@ comparison_label <- paste(
 )
 
 # =============================================================================
-# 4. Gene selection & Regulation mapping
+# 4. Gene selection & ID resolution
 # =============================================================================
+
+# Original gene IDs
+gene_ids <- rownames(expr_mat)
+
+if (is.null(gene_ids)) {
+  stop("Expression matrix must contain gene IDs as rownames.")
+}
+
+# ===============================================
+# 4.1. Resolve user-provided genes
+# ===============================================
+
+if (!is.null(genes)) {
+
+  genes <- .resolve_gene_ids(
+    genes = genes,
+    expr_mat = expr_mat,
+    gene_annotation = gene_map
+  )
+
+}
+
+# ===============================================
+# 4.2. Select genes
+# ===============================================
 
 genes_sel <- .select_heatmap_genes(
   expr_mat = expr_mat,
@@ -202,61 +219,75 @@ genes_sel <- .select_heatmap_genes(
   top_n = top_n
 )
 
-genes_sel <- intersect(genes_sel, rownames(expr_mat))
-mat_top <- expr_mat[genes_sel, , drop = FALSE]
+genes_sel <- intersect(genes_sel, gene_ids)
 
 if (length(genes_sel) < 2) {
-  stop("Heatmap requires at least 2 genes.\nSelected genes: ", length(genes_sel))
-}
-
-# Map regulation using ORIGINAL IDs before converting to SYMBOL
-gene_regulation <- NULL
-if (!is.null(res_df)) {
-  common_genes <- intersect(genes_sel, rownames(res_df))
-  if (length(common_genes) > 0) {
-    # Extract direction based on log2FoldChange
-    fc_vals <- res_df[common_genes, "log2FoldChange"]
-    reg_vec <- ifelse(fc_vals > 0, "Up", "Down")
-    names(reg_vec) <- common_genes
-
-    gene_regulation <- data.frame(
-      Regulation = reg_vec,
-      stringsAsFactors = FALSE
-    )
-  }
-}
-
-# =============================================================================
-# 5. Map gene IDs to SYMBOL
-# =============================================================================
-
-from_type <- toupper(gene_id_type)
-
-gene_symbols <- tryCatch({
-  AnnotationDbi::mapIds(
-    OrgDb,
-    keys = genes_sel,
-    keytype = from_type,
-    column = "SYMBOL",
-    multiVals = "first"
+  stop(
+    "Heatmap requires at least 2 genes.\nSelected genes: ",
+    length(genes_sel)
   )
-}, error = function(e) {
-  warning("Gene ID mapping failed. Using original IDs.")
-  NULL
-})
+}
 
-if (!is.null(gene_symbols)) {
-  new_names <- gene_symbols[genes_sel]
-  new_names[is.na(new_names)] <- genes_sel[is.na(new_names)]
-  new_names <- make.unique(new_names)
+# Preserve original gene IDs
+genes_sel_ids <- genes_sel
 
-  # Keep track of mapping for row annotations
-  if (!is.null(gene_regulation)) {
-    rownames(gene_regulation) <- new_names
+mat_top <- expr_mat[genes_sel_ids, , drop = FALSE]
+
+# =============================================================================
+# 5. Gene annotation
+# =============================================================================
+
+# Generate display labels
+gene_labels <- .get_gene_labels(
+  genes = genes_sel_ids,
+  gene_annotation = gene_map
+)
+
+# Apply labels to heatmap matrix
+rownames(mat_top) <- unname(gene_labels)
+
+# Update selected genes for output
+genes_sel <- unname(gene_labels)
+
+# =============================================================================
+# 5.1. Gene regulation annotation
+# =============================================================================
+
+gene_regulation <- NULL
+
+if (!is.null(res_df)) {
+
+  common_genes <- intersect(
+    genes_sel_ids,
+    rownames(res_df)
+  )
+
+  if (length(common_genes) > 0) {
+
+    # Support both DESeq2 and limma result columns
+    fc_col <- if ("log2FoldChange" %in% colnames(res_df)) {
+      "log2FoldChange"
+    } else if ("logFC" %in% colnames(res_df)) {
+      "logFC"
+    } else {
+      NULL
+    }
+
+    if (!is.null(fc_col)) {
+
+      fc_vals <- res_df[common_genes, fc_col]
+
+      reg_vec <- ifelse(fc_vals > 0, "Up", "Down")
+
+      names(reg_vec) <- common_genes
+
+      gene_regulation <- data.frame(
+        Regulation = unname(reg_vec),
+        row.names = gene_labels[common_genes],
+        stringsAsFactors = FALSE
+      )
+    }
   }
-
-  rownames(mat_top) <- new_names
-  genes_sel <- new_names
 }
 
 # =============================================================================
@@ -401,8 +432,10 @@ params <- list(
 # Final object
 obj <- list(
   genes_used = genes_sel,
+  gene_ids = genes_sel_ids,
   heatmap_matrix = mat_top,
   annotation_col = ann_col,
+  annotation_row = annotation_row,
   comparison = comparison_label,
   params = params,
   plot = p
@@ -427,12 +460,12 @@ if (save) {
       seed = seed
     )
   )
-
 }
 
 print(obj)
 
 return(invisible(proj))
+
 }
 
 # =============================================================================
@@ -450,12 +483,12 @@ print.heatmap_result <- function(x, ...) {
 .print_header("Heatmap Result")
 
 .print_block("Heatmap info", function() {
-  cat("Genes used: ", length(x$genes_used), "\n", sep = "")
-  cat("Z-score: ", x$params$zscore, "\n", sep = "")
-  cat("Top n genes: ", x$params$top_n, "\n", sep = "")
-  cat("Cluster rows: ", x$params$cluster_rows, "\n", sep = "")
-  cat("Cluster cols: ", x$params$cluster_cols, "\n", sep = "")
-  cat("Seed: ", x$params$seed, "\n", sep = "")
+  cat("Genes used:      ", length(x$genes_used), "\n", sep = "")
+  cat("Z-score:         ", x$params$zscore, "\n", sep = "")
+  cat("Top n genes:     ", x$params$top_n, "\n", sep = "")
+  cat("Cluster rows:    ", x$params$cluster_rows, "\n", sep = "")
+  cat("Cluster cols:    ", x$params$cluster_cols, "\n", sep = "")
+  cat("Seed:            ", x$params$seed, "\n", sep = "")
 })
 
 .print_block("Top 5 genes", function(){

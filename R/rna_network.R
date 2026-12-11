@@ -261,9 +261,14 @@ expr_mat <- as.matrix(.get_expr(proj))
 meta <- .get_meta(proj)
 
 organism <- .get_organism(proj)
-gene_id_type <- .get_gene_id_type(proj)
 gsea_obj <- .get_gsea(proj)
 comp_obj <- .get_comp(proj)
+
+gene_map <- .get_gene_annotation(proj, required = FALSE)
+
+if (!is.null(gene_map)) {
+  gene_map <- .align_gene_annotation(gene_map, expr_mat)
+}
 
 # =============================================================================
 # 2. Validate input
@@ -281,11 +286,6 @@ valid_layouts <- c("fr","kk","stress","lgl","graphopt")
 if (!layout %in% valid_layouts) {
   stop("Invalid layout. Choose one of: ",
        paste(valid_layouts, collapse = ", "))
-}
-
-# Gene id type
-if (gene_id_type != "ENSEMBL") {
-  warning("Network currently assumes ENSEMBL gene IDs.")
 }
 
 if (is.null(proj$analyses$comparison)) {
@@ -331,24 +331,14 @@ if (!pathway %in% names(pathways)) {
 
 genes_path <- pathways[[pathway]]
 
-# convert SYMBOL -> ENSEMBL if necessary
-if (gene_id_type == "ENSEMBL" && !grepl("^ENSG", genes_path[1])) {
-
-  genes_path <- .convert_gene_ids(
-    genes = genes_path,
-    from = "SYMBOL",
-    to = "ENSEMBL",
-    organism = organism
-  )
-}
-
+# Match pathway genes against original expression matrix IDs
 genes_path <- intersect(genes_path, rownames(expr_mat))
 
 if (length(genes_path) < 3) {
 
   stop(
     "Too few genes from pathway present in expression matrix.\n",
-    "Possible gene ID mismatch (SYMBOL vs ENSEMBL)."
+    "Check whether pathway identifiers match the expression matrix."
   )
 }
 
@@ -475,7 +465,7 @@ edges_df$distance <- (1 - abs(edges_df$weight)) + 1e-6
 edges_df$sign <- ifelse(edges_df$weight > 0, "positive", "negative")
 
 # =============================================================================
-# 7. get nodes
+# 7. Get nodes
 # =============================================================================
 
 nodes_df <- data.frame(
@@ -483,18 +473,10 @@ nodes_df <- data.frame(
   stringsAsFactors = FALSE
 )
 
-symbols <- .convert_gene_ids(
+nodes_df$symbol <- .get_gene_labels(
   genes = nodes_df$name,
-  from = "ENSEMBL",
-  to = "SYMBOL",
-  organism = organism
+  gene_annotation = gene_map
 )
-
-if (length(symbols) == length(nodes_df$name)) {
-  nodes_df$symbol <- symbols
-} else {
-  nodes_df$symbol <- nodes_df$name
-}
 
 # Nodes color
 nodes_df$expr_mean <- rowMeans(expr_sub)

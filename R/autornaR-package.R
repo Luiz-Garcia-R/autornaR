@@ -18,11 +18,12 @@
 #' |----------|-------------|
 #' | `rna_project()`     | Create a new rna_project object |
 #' | `rna_import()`      | Import and standardize RNA-seq count data |
+#' | `rna_annotate()`    | Add gene annotation using org.db or gtf |
 #' | `rna_normalize()`   | Normalize, filter, and impute missing values |
 #' | `rna_qc()`          | QC plots: library size, expression, density, correlation heatmaps |
 #' | `rna_compare()`     | Performs differential expression analysis between two groups |
 #' | `rna_degs()`        | Rank genes by mean or variance per group |
-#' | `rna_roc()`         | ROC curves for discriminant genes |
+#' | `rna_classify()`    | ROC curves for discriminant genes |
 #' | `rna_boxplot()`     | Limma t-test for individual genes |
 #' | `rna_volcano()`     | Volcano plot and DE gene summary |
 #' | `rna_sets()`        | Evaluatte presence/absence or DE genes across groups |
@@ -42,6 +43,7 @@
 #'
 #' # Synthetic gene names and raw counts
 #' genes <- paste0("G", sprintf("%03d", 1:100))
+#'
 #' raw_counts <- data.frame(
 #'   Sample = paste0("S", 1:6),
 #'   matrix(rpois(100*6, lambda = 50), nrow = 6, ncol = 100, dimnames = list(NULL, genes))
@@ -56,9 +58,11 @@
 #' my_project <- rna_project()
 #'
 #' # Import
-#' my_project <- rna_import(project = my_project,
-#'                          raw_counts,
-#'                          metadata)
+#' my_project <- rna_import(
+#' project = my_project,
+#' raw_counts,
+#' metadata
+#' )
 #'
 #' # Normalize
 #' my_project <- rna_normalize(my_project)
@@ -67,11 +71,12 @@
 #' my_project <- rna_qc(my_project)
 #'
 #' # Gene ranking and exploratory analysis
-#' rna_compare(my_project,
-#'             method = "limma",
-#'             contrast = "Treatment", "Control")
+#' my_project <- rna_compare(
+#' my_project,
+#' method = "limma",
+#' contrast = "Treatment", "Control")
 #'
-#' my_project <- rna_roc(my_project, genes = c("G001","G002"))
+#' my_project <- rna_classify(my_project, genes = c("G001","G002"))
 #'
 #' my_project <- rna_boxplot(my_project, genes = "G001")
 #'

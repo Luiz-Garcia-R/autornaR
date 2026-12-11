@@ -30,6 +30,9 @@
 #'   \code{source = "custom"}. Each element should contain gene identifiers
 #'   corresponding to the expression matrix.
 #'
+#' @param pathway_id_type Character specifying gene identifier for gene mapping:
+#'   \code{"gene_id"}, \code{"symbol"}, or \code{"entrez"}.
+#'
 #' @param pathway_scope Character specifying which pathways to retrieve from
 #'   a previous GSEA result: \code{"top"}, \code{"significant"}, or
 #'   \code{"all"}. Only applicable when \code{source = "gsea"}.
@@ -133,6 +136,7 @@ rna_gsva <- function(
     project,
     source = c("gsea", "msigdb", "custom"),
     pathways = NULL,
+    pathway_id_type = c("gene_id", "symbol", "entrez"),
     pathway_scope = c("top", "significant", "all"),
     geneset_collection = "H",
     geneset_subcollection = NULL,
@@ -143,15 +147,14 @@ rna_gsva <- function(
     save = TRUE
 ) {
 
-source <- match.arg(source)
-pathway_scope <- match.arg(pathway_scope)
-method <- match.arg(method)
-
-pathway_metadata <- NULL
-
 # =============================================================================
 # 0. Basic checks
 # =============================================================================
+
+source <- match.arg(source)
+pathway_scope <- match.arg(pathway_scope)
+method <- match.arg(method)
+pathway_id_type <- match.arg(pathway_id_type)
 
 .check_dependencies("GSVA", bioc = TRUE)
 
@@ -163,19 +166,22 @@ proj <- project
 
 expr <- as.matrix(.get_expr(proj))
 organism <- .get_organism(proj)
-gsea_obj <- .get_gsea(proj)
 
-# Harmonize gene identifiers
-expr <- .convert_expr_to_symbols(
-  expr = expr,
-  proj = proj
-)
+gene_map <- NULL
 
 # =============================================================================
 # 2. Obtain pathways
 # =============================================================================
 
+pathway_metadata <- NULL
+
+# ===============================================
+# 2.1. gsea
+# ===============================================
+
 if (source == "gsea") {
+
+  gsea_obj <- .get_gsea(proj)
 
   if (is.null(gsea_obj)) {
     stop(
@@ -191,27 +197,33 @@ if (source == "gsea") {
   } else if (pathway_scope == "significant") {
 
     sig_names <- gsea_obj$gsea_full$pathway[
-      gsea_obj$gsea_full$padj <
+      !is.na(gsea_obj$gsea_full$padj) &
+        gsea_obj$gsea_full$padj <
         gsea_obj$params$padj_gsea
     ]
 
     pathways <- gsea_obj$pathways[sig_names]
 
     pathway_metadata <- gsea_obj$gsea_full[
-      gsea_obj$gsea_full$padj <
+      !is.na(gsea_obj$gsea_full$padj) &
+        gsea_obj$gsea_full$padj <
         gsea_obj$params$padj_gsea,
     ]
 
   } else if (pathway_scope == "top") {
 
     top_names <- gsea_obj$gsea_top$pathway
+
     pathways <- gsea_obj$pathways[top_names]
+
     pathway_metadata <- gsea_obj$gsea_top
   }
+
+  pathway_id_type <- "gene_id"
 }
 
 # ===============================================
-# 2.1. msigdb
+# 2.2. MSigDB
 # ===============================================
 
 if (source == "msigdb") {
@@ -239,13 +251,103 @@ if (source == "msigdb") {
       collection = geneset_collection,
       subcollection = geneset_subcollection
     )
-
   }
 
+  # Detect Ensembl identifiers
+  gene_ids <- rownames(expr)
+
+  clean_gene_ids <- sub("\\..*$", "", gene_ids)
+
+  is_ensembl <- length(gene_ids) > 0 &&
+    all(grepl("^ENS[A-Z]*G[0-9]+$", clean_gene_ids))
+
+  if (is_ensembl) {
+
+    message(
+      "[rna_gsva] Using Ensembl identifiers directly from MSigDB."
+    )
+
+    if (!"ensembl_gene" %in% colnames(msig)) {
+      stop(
+        "MSigDB does not provide the 'ensembl_gene' column."
+      )
+    }
+
+    msig_ids <- as.character(msig$ensembl_gene)
+
+    pathway_id_type <- "gene_id"
+
+  } else {
+
+    message(
+      "[rna_gsva] Using gene annotation to map MSigDB symbols."
+    )
+
+    gene_map <- .get_gene_annotation(
+      proj,
+      required = FALSE
+    )
+
+    if (is.null(gene_map)) {
+      stop(
+        "Gene annotation is required because the expression matrix ",
+        "does not use Ensembl gene identifiers. ",
+        "Run rna_annotate() first."
+      )
+    }
+
+    gene_map <- .align_gene_annotation(
+      gene_map,
+      expr
+    )
+
+    if (!"symbol" %in% colnames(gene_map)) {
+      stop(
+        "Gene annotation does not contain a 'symbol' column."
+      )
+    }
+
+    gene_symbols <- as.character(gene_map$symbol)
+
+    valid_annotation <- !is.na(gene_symbols) &
+      gene_symbols != ""
+
+    id_lookup <- split(
+      gene_map$gene_id[valid_annotation],
+      gene_symbols[valid_annotation]
+    )
+
+    msig_ids <- as.character(msig$gene_symbol)
+
+    pathway_id_type <- "symbol"
+  }
+
+  # Build pathway list
+  valid <- !is.na(msig_ids) &
+    msig_ids != "" &
+    !is.na(msig$gs_name) &
+    msig$gs_name != ""
+
   pathways <- split(
-    msig$gene_symbol,
-    msig$gs_name
+    msig_ids[valid],
+    msig$gs_name[valid]
   )
+
+  # Convert symbols to original gene IDs when necessary
+  if (pathway_id_type == "symbol") {
+
+    pathways <- lapply(pathways, function(pathway) {
+
+      mapped_ids <- unlist(
+        id_lookup[
+          intersect(pathway, names(id_lookup))
+        ],
+        use.names = FALSE
+      )
+
+      unique(mapped_ids)
+    })
+  }
 
   pathway_metadata <- data.frame(
     pathway = names(pathways),
@@ -254,7 +356,7 @@ if (source == "msigdb") {
 }
 
 # ===============================================
-# 2.2. Custom
+# 2.3. Custom
 # ===============================================
 
 if (source == "custom") {
@@ -264,26 +366,146 @@ if (source == "custom") {
       "Provide 'pathways' when source = 'custom'."
     )
   }
+
+  if (!is.list(pathways) || is.null(names(pathways))) {
+    stop(
+      "'pathways' must be a named list of gene sets."
+    )
+  }
+
+  if (pathway_id_type != "gene_id") {
+
+    gene_map <- .get_gene_annotation(
+      proj,
+      required = FALSE
+    )
+
+    if (is.null(gene_map)) {
+      stop(
+        "Gene annotation is required to convert custom pathways. ",
+        "Run rna_annotate() first."
+      )
+    }
+
+    gene_map <- .align_gene_annotation(
+      gene_map,
+      expr
+    )
+
+    annotation_column <- switch(
+      pathway_id_type,
+      symbol = "symbol",
+      entrez = "entrez"
+    )
+
+    if (!annotation_column %in% colnames(gene_map)) {
+      stop(
+        "Gene annotation does not contain column '",
+        annotation_column, "'."
+      )
+    }
+
+    external_ids <- as.character(
+      gene_map[[annotation_column]]
+    )
+
+    valid_annotation <- !is.na(external_ids) &
+      external_ids != ""
+
+    id_lookup <- split(
+      gene_map$gene_id[valid_annotation],
+      external_ids[valid_annotation]
+    )
+
+    pathways <- lapply(pathways, function(pathway) {
+
+      pathway <- as.character(pathway)
+
+      mapped_ids <- unlist(
+        id_lookup[
+          intersect(pathway, names(id_lookup))
+        ],
+        use.names = FALSE
+      )
+
+      unique(mapped_ids)
+    })
+  }
+
+  pathway_metadata <- data.frame(
+    pathway = names(pathways),
+    source = "Custom"
+  )
 }
 
 # =============================================================================
-# 3. Filter pathways
+# 3. Harmonize and filter pathways
 # =============================================================================
 
+# Match pathways to expression matrix
+expr_genes <- rownames(expr)
+
+if (is.null(expr_genes)) {
+  stop("Expression matrix must have rownames.")
+}
+
+# Normalize Ensembl versions for matching
+clean_expr_genes <- sub("\\..*$", "", expr_genes)
+
+expr_id_lookup <- split(
+  expr_genes,
+  clean_expr_genes
+)
+
+pathways <- lapply(pathways, function(x) {
+
+  x <- as.character(x)
+
+  # Normalize Ensembl versions
+  clean_ids <- sub("\\..*$", "", x)
+
+  # Recover original expression IDs
+  mapped_ids <- unlist(
+    expr_id_lookup[
+      intersect(clean_ids, names(expr_id_lookup))
+    ],
+    use.names = FALSE
+  )
+
+  unique(mapped_ids)
+})
+
+# Remove empty pathways
+pathways <- pathways[lengths(pathways) > 0]
+
+# Filter by effective pathway size
 pathways <- pathways[
   lengths(pathways) >= min_size &
     lengths(pathways) <= max_size
 ]
 
 if (length(pathways) == 0) {
-  stop("No pathways remaining after filtering.")
+  stop(
+    "No pathways remaining after matching gene identifiers ",
+    "and filtering by pathway size."
+  )
+}
+
+# Keep metadata aligned with retained pathways
+if (!is.null(pathway_metadata) &&
+    "pathway" %in% colnames(pathway_metadata)) {
+
+  pathway_metadata <- pathway_metadata[
+    match(names(pathways), pathway_metadata$pathway),
+    ,
+    drop = FALSE
+  ]
 }
 
 # =============================================================================
 # 4. Run GSVA
 # =============================================================================
 
-# gsva
 if (method == "gsva") {
 
   param <- GSVA::gsvaParam(
@@ -292,7 +514,6 @@ if (method == "gsva") {
     kcdf = kcdf
   )
 
-  # ssgsea
 } else if (method == "ssgsea") {
 
   param <- GSVA::ssgseaParam(
@@ -300,7 +521,6 @@ if (method == "gsva") {
     geneSets = pathways
   )
 
-  # z-score
 } else if (method == "zscore") {
 
   param <- GSVA::zscoreParam(
@@ -308,20 +528,18 @@ if (method == "gsva") {
     geneSets = pathways
   )
 
-  # plage
 } else if (method == "plage") {
 
   param <- GSVA::plageParam(
     exprData = expr,
     geneSets = pathways
   )
-
 }
 
 message(
   "[rna_gsva] ",
   length(pathways),
-  " pathways retained after size filtering."
+  " pathways retained after matching and size filtering."
 )
 
 score_matrix <- GSVA::gsva(param)
@@ -339,6 +557,7 @@ params <- list(
   geneset_collection = geneset_collection,
   geneset_subcollection = geneset_subcollection,
   pathway_scope = pathway_scope,
+  pathway_id_type = pathway_id_type,
   min_size = min_size,
   max_size = max_size
 )
@@ -350,7 +569,12 @@ obj <- list(
   pathways = pathways,
   pathway_metadata = pathway_metadata,
   n_pathways = nrow(score_matrix),
-  n_samples = ncol(score_matrix)
+  n_samples = ncol(score_matrix),
+  input_summary = list(
+    n_genes = nrow(expr),
+    n_pathways = length(pathways),
+    pathway_id_type = pathway_id_type
+  )
 )
 
 class(obj) <- "gsva_result"
